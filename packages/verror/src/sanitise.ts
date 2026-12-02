@@ -72,9 +72,14 @@
  * below when adopting a new RPC library with a similar fingerprint.
  */
 
-/** Reduce any URLs found in a string to their origin (protocol + host). */
+/**
+ * Reduce any URLs found in a string to their origin (protocol + host).
+ * WebSocket URLs are included: viem's socket errors carry a `ws://` or
+ * `wss://` endpoint, and a gateway key sits in its path or query exactly as
+ * it does over HTTP.
+ */
 function stripUrlsInPlace(text: string): string {
-  return text.replace(/https?:\/\/[^\s"',)]+/g, (url) => {
+  return text.replace(/(?:https?|wss?):\/\/[^\s"',)]+/g, (url) => {
     try {
       return new URL(url).origin;
     } catch {
@@ -275,6 +280,67 @@ function detectV6(err: ErrorLike): Projection | null {
  */
 const V5_CODES = new Set(['SERVER_ERROR', 'TIMEOUT', 'NETWORK_ERROR']);
 
+/**
+ * The tail ethers v5's `Logger.makeError` appends to the reason: an
+ * optional docs link, then every param as `key=<JSON>`, then `code` and
+ * `version`.
+ */
+const V5_MESSAGE_TAIL = /^(?<link> \[ See: [^\]]* \])? \(.*, version=(?<version>[^\s,()]+)\)$/s;
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * A v5 param with the request body and credential-named headers taken out.
+ * A nested `Error` (the fetch error a `CALL_EXCEPTION` carries under
+ * `error`) is reduced to its own enumerable fields, which is what v5's
+ * `JSON.stringify` of it printed, minus the same two.
+ */
+function redactV5Param(key: string, value: unknown): unknown {
+  if (key === 'headers') return projectHeaders(value) ?? value;
+  if (value instanceof Error) return redactV5Params(value);
+  return value;
+}
+
+function redactV5Params(err: Error): Record<string, unknown> {
+  const params: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(err)) {
+    if (key !== 'requestBody') params[key] = redactV5Param(key, value);
+  }
+  return params;
+}
+
+/**
+ * ethers v5 composes `message` from every param it raised the error with,
+ * so a fetch error's message carries the request body and the full response
+ * header set — credentials included — even though the projected fields do
+ * not. Rebuild it the way v5 does, from the same params minus the request
+ * body and the credential-named headers, so the reason, status, method,
+ * URL (origin-stripped afterwards), response body and retry-pacing headers
+ * stay readable. Returns `null` for a node that is not a v5 error message.
+ */
+function rebuildV5Message(err: ErrorLike): string | null {
+  const { reason, code } = err;
+  if (typeof reason !== 'string' || typeof code !== 'string') return null;
+  if (!err.message.startsWith(reason)) return null;
+  const tail = V5_MESSAGE_TAIL.exec(err.message.slice(reason.length));
+  const version = tail?.groups?.version;
+  if (!tail || !version) return null;
+
+  const details: string[] = [];
+  for (const [key, value] of Object.entries(redactV5Params(err))) {
+    if (key === 'reason' || key === 'code') continue;
+    details.push(
+      value instanceof Uint8Array
+        ? `${key}=Uint8Array(0x${hex(value)})`
+        : `${key}=${String(JSON.stringify(value))}`
+    );
+  }
+  details.push(`code=${code}`, `version=${version}`);
+  return `${reason}${tail.groups?.link ?? ''} (${details.join(', ')})`;
+}
+
 function detectV5(err: ErrorLike): Projection | null {
   const code = typeof err.code === 'string' ? err.code : null;
   const url = typeof err.url === 'string' ? err.url : null;
@@ -294,6 +360,13 @@ function detectV5(err: ErrorLike): Projection | null {
 }
 
 /**
+ * viem writes the request payload into `metaMessages` — and from there into
+ * `message` and `stack` — as a single `Request body: <JSON>` line.
+ */
+const VIEM_REQUEST_BODY_PREFIX = 'Request body:';
+const VIEM_REQUEST_BODY_LINE = /^Request body: .*(?:\n|$)/gm;
+
+/**
  * viem fingerprint: any `BaseError` subclass that carries a URL. All five
  * hold it on a plain `err.url` property as well as in `message` and the
  * `metaMessages` array, and viem's own `getUrl` strips only basic-auth
@@ -311,8 +384,9 @@ function detectV5(err: ErrorLike): Projection | null {
  * `RpcRequestError`), `details` (which for `RpcRequestError` is the
  * JSON-RPC error message), the URL-stripped `metaMessages`, and `url`
  * reduced to its origin. `err.body` is the *request* payload and stays
- * out; `info` stays the empty object viem errors have always serialised
- * with, since viem has no such field of its own.
+ * out, and so does the `Request body:` line viem adds to `metaMessages`;
+ * `info` stays the empty object viem errors have always serialised with,
+ * since viem has no such field of its own.
  */
 const VIEM_URL_BEARING_ERRORS = new Set([
   'HttpRequestError',
@@ -328,9 +402,11 @@ function detectViem(err: ErrorLike): Projection | null {
 
   const projection: Projection = {
     info: {},
-    metaMessages: err.metaMessages.map((line: unknown) =>
-      typeof line === 'string' ? stripUrlsInPlace(line) : line
-    )
+    metaMessages: err.metaMessages
+      .filter(
+        (line: unknown) => !(typeof line === 'string' && line.startsWith(VIEM_REQUEST_BODY_PREFIX))
+      )
+      .map((line: unknown) => (typeof line === 'string' ? stripUrlsInPlace(line) : line))
   };
   if (typeof err.url === 'string') projection.url = tryOrigin(err.url);
   if (typeof err.status === 'number') projection.status = err.status;
@@ -374,11 +450,48 @@ function walkCauseChain(err: Error): Error[] {
   return chain;
 }
 
+type TextScrub = (text: string) => string;
+
+/**
+ * The scrub applied to every node's `message`, `stack` and
+ * `shortMessage`. Wrappers fold their cause's message into their own
+ * (`VError` appends it; v5 stringifies a nested error into its params), so
+ * the redactions below run on every node of the chain, not only the
+ * detected one:
+ *
+ *   - each ethers v5 message in the chain is swapped for its rebuilt form
+ *     wherever it appears verbatim (`rebuildV5Message`);
+ *   - when viem was detected, its `Request body:` lines are dropped;
+ *   - every URL is then reduced to its origin.
+ */
+function textScrubFor(chain: Error[], detections: (Projection | null)[]): TextScrub {
+  const replacements: [string, string][] = [];
+  for (const node of chain) {
+    const rebuilt = rebuildV5Message(node as ErrorLike);
+    if (rebuilt !== null && rebuilt !== node.message) replacements.push([node.message, rebuilt]);
+  }
+  // Longest first, so an outer message is replaced whole before any inner
+  // message it might contain.
+  replacements.sort(([a], [b]) => b.length - a.length);
+  const viem = chain.some((node, i) => detections[i] && VIEM_URL_BEARING_ERRORS.has(node.name));
+
+  return (text) => {
+    let scrubbed = text;
+    for (const [original, rebuilt] of replacements) {
+      scrubbed = scrubbed.split(original).join(rebuilt);
+    }
+    if (viem) scrubbed = scrubbed.replace(VIEM_REQUEST_BODY_LINE, '');
+    return stripUrlsInPlace(scrubbed);
+  };
+}
+
 /**
  * Produce a safe clone of a single error node. Called once per chain
  * node during sanitisation:
  *
- *   - `message` and `stack` are always URL-stripped. Defence in depth: a
+ *   - `message` and `stack` are always scrubbed (`textScrubFor`): URLs
+ *     reduced to their origin, ethers v5 request bodies and credential
+ *     headers and viem request-body lines removed. Defence in depth: a
  *     wrapping `VError` may have folded its cause's compound message, and
  *     any node could carry a URL in its text for reasons we don't control.
  *   - `shortMessage` is preserved (URL-stripped) so downstream serialisation
@@ -403,15 +516,15 @@ function walkCauseChain(err: Error): Error[] {
  * is what lets `serializeError` spread it: everything on it is already
  * safe and already serialisable.
  */
-function sanitiseNode(e: Error, projection: Projection | null): Error {
-  const clone = new Error(stripUrlsInPlace(e.message));
+function sanitiseNode(e: Error, projection: Projection | null, scrub: TextScrub): Error {
+  const clone = new Error(scrub(e.message));
   clone.name = e.name;
-  if (e.stack) clone.stack = stripUrlsInPlace(e.stack);
+  if (e.stack) clone.stack = scrub(e.stack);
 
   const source = e as ErrorLike;
   const sourceShortMessage = source.shortMessage;
   if (typeof sourceShortMessage === 'string') {
-    (clone as ErrorLike).shortMessage = stripUrlsInPlace(sourceShortMessage);
+    (clone as ErrorLike).shortMessage = scrub(sourceShortMessage);
   }
   if (typeof source.code === 'string') (clone as ErrorLike).code = source.code;
 
@@ -473,7 +586,8 @@ export function sanitiseRpcFetchError(err: unknown): Error | null {
   const hit = detections.some((d) => d !== null);
   if (!hit) return null;
 
-  const clones = chain.map((node, i) => sanitiseNode(node, detections[i] ?? null));
+  const scrub = textScrubFor(chain, detections);
+  const clones = chain.map((node, i) => sanitiseNode(node, detections[i] ?? null, scrub));
   for (let i = 0; i < clones.length - 1; i++) {
     const link = clones[i];
     const next = clones[i + 1];
