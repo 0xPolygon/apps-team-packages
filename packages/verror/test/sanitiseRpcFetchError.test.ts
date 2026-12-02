@@ -863,3 +863,25 @@ describe('serializeError — auto-sanitises RPC fetch errors', () => {
     );
   });
 });
+
+describe('serializeError when sanitising throws', () => {
+  it('returns a record with the URL reduced to its origin', () => {
+    // A BigInt param makes the ethers v5 message rebuild's JSON.stringify throw.
+    const err = Object.assign(
+      new Error(
+        'bad response (nonce=1, url="https://host.example/rpc/SECRET", code=SERVER_ERROR, version=web/5.8.0)'
+      ),
+      {
+        reason: 'bad response',
+        code: 'SERVER_ERROR',
+        url: 'https://host.example/rpc/SECRET',
+        nonce: 1n
+      }
+    );
+    expect(() => sanitiseRpcFetchError(err)).not.throw();
+    const record = serializeError(new VError('wrapped', { cause: err }));
+    expect(JSON.stringify(record)).not.contain('SECRET');
+    expect(record).property('name').equal('VError');
+    expect(record).property('message').include('https://host.example');
+  });
+});

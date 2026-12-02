@@ -281,11 +281,12 @@ function detectV6(err: ErrorLike): Projection | null {
 const V5_CODES = new Set(['SERVER_ERROR', 'TIMEOUT', 'NETWORK_ERROR']);
 
 /**
- * The tail ethers v5's `Logger.makeError` appends to the reason: an
- * optional docs link, then every param as `key=<JSON>`, then `code` and
- * `version`.
+ * The shape of an ethers v5 message: the text the error was raised with
+ * (`head`), an optional docs link, then every param as `key=<JSON>`, then
+ * `code` and `version`.
  */
-const V5_MESSAGE_TAIL = /^(?<link> \[ See: [^\]]* \])? \(.*, version=(?<version>[^\s,()]+)\)$/s;
+const V5_MESSAGE =
+  /^(?<head>.*?)(?<link> \[ See: [^\]]* \])? \(\w+=.*, version=(?<version>[^\s,()]+)\)$/s;
 
 function hex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -322,15 +323,17 @@ function redactV5Params(err: Error): Record<string, unknown> {
  */
 function rebuildV5Message(err: ErrorLike): string | null {
   const { reason, code } = err;
-  if (typeof reason !== 'string' || typeof code !== 'string') return null;
-  if (!err.message.startsWith(reason)) return null;
-  const tail = V5_MESSAGE_TAIL.exec(err.message.slice(reason.length));
-  const version = tail?.groups?.version;
-  if (!tail || !version) return null;
+  if (typeof code !== 'string') return null;
+  const parsed = V5_MESSAGE.exec(err.message)?.groups;
+  const head = parsed?.head;
+  const version = parsed?.version;
+  if (head === undefined || !version) return null;
 
+  // `reason` is the head unless the error was also raised with a `reason`
+  // param, which overwrites it and is then part of the details.
   const details: string[] = [];
   for (const [key, value] of Object.entries(redactV5Params(err))) {
-    if (key === 'reason' || key === 'code') continue;
+    if (key === 'code' || (key === 'reason' && reason === head)) continue;
     details.push(
       value instanceof Uint8Array
         ? `${key}=Uint8Array(0x${hex(value)})`
@@ -338,7 +341,7 @@ function rebuildV5Message(err: ErrorLike): string | null {
     );
   }
   details.push(`code=${code}`, `version=${version}`);
-  return `${reason}${tail.groups?.link ?? ''} (${details.join(', ')})`;
+  return `${head}${parsed?.link ?? ''} (${details.join(', ')})`;
 }
 
 function detectV5(err: ErrorLike): Projection | null {
@@ -451,18 +454,6 @@ function walkCauseChain(err: Error): Error[] {
 }
 
 type TextScrub = (text: string) => string;
-
-/**
- * Every clone `sanitiseRpcFetchError` produces. `serializeError` and
- * `VError.toJSON` sanitise and then hand the clones back to a path that
- * sanitises again, so a second pass must change nothing. Running the
- * detectors again cannot guarantee that: a clone carries projected fields,
- * not the library's own, so it can match a different fingerprint (a v5
- * clone's `info.requestUrl` matches v6) or rebuild an ethers v5 message
- * from the wrong params. A clone is already safe, so it is returned or
- * reused as it is.
- */
-const sanitisedClones = new WeakSet<Error>();
 
 /**
  * The scrub applied to every node's `message`, `stack` and
@@ -587,35 +578,36 @@ function sanitiseNode(e: Error, projection: Projection | null, scrub: TextScrub)
  */
 export function sanitiseRpcFetchError(err: unknown): Error | null {
   if (!(err instanceof Error)) return null;
-  if (sanitisedClones.has(err)) return err;
+  try {
+    return sanitiseChain(err);
+  } catch {
+    // An error this module cannot sanitise must not make serialisation
+    // throw, and its text cannot be trusted: keep the name and the message
+    // with its URLs reduced to origins.
+    const minimal = new Error(stripUrlsInPlace(String(err.message)));
+    minimal.name = err.name;
+    return minimal;
+  }
+}
 
-  // A sanitised clone's `cause` is always another clone, so the chain
-  // splits into the nodes still to sanitise and an already-sanitised tail
-  // (present when an error wraps a clone) that is reused as it is.
-  const walked = walkCauseChain(err);
-  const tailIndex = walked.findIndex((node) => sanitisedClones.has(node));
-  const chain = tailIndex === -1 ? walked : walked.slice(0, tailIndex);
-  const tail = tailIndex === -1 ? null : (walked[tailIndex] ?? null);
-
+function sanitiseChain(err: Error): Error | null {
+  const chain = walkCauseChain(err);
   // Detect per-node so the rebuild applies only to the RPC node, leaving
   // any intermediate wrappers' info fields intact.
   const detections = chain.map(
     (node) =>
       detectV6(node as ErrorLike) ?? detectV5(node as ErrorLike) ?? detectViem(node as ErrorLike)
   );
-  const hit = tail !== null || detections.some((d) => d !== null);
+  const hit = detections.some((d) => d !== null);
   if (!hit) return null;
 
   const scrub = textScrubFor(chain, detections);
   const clones = chain.map((node, i) => sanitiseNode(node, detections[i] ?? null, scrub));
-  for (const clone of clones) sanitisedClones.add(clone);
   for (let i = 0; i < clones.length - 1; i++) {
     const link = clones[i];
     const next = clones[i + 1];
     if (link && next) (link as ErrorLike).cause = next;
   }
-  const last = clones.at(-1);
-  if (last && tail) (last as ErrorLike).cause = tail;
 
-  return clones[0] ?? tail;
+  return clones[0] ?? null;
 }

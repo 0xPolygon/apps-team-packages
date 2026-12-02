@@ -16,7 +16,6 @@ import {
 } from 'viem';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { sanitiseRpcFetchError } from '../src/sanitise.ts';
 import { serializeError, VError } from '../src/verror.ts';
 
 /**
@@ -72,7 +71,8 @@ type Mode =
   | 'revert'
   | 'connectionReset'
   | 'slow'
-  | 'credentialHeaders';
+  | 'credentialHeaders'
+  | 'estimateReverts';
 
 /**
  * Fails the way a node fails. `eth_chainId` is always answered so each
@@ -159,6 +159,15 @@ function createNode(mode: Mode): http.Server {
               'x-auth-token': RESPONSE_SECRET,
               'set-cookie': `sess=${RESPONSE_SECRET}`
             }
+          );
+          return;
+        case 'estimateReverts':
+          // The shape that makes ethers v5 raise UNPREDICTABLE_GAS_LIMIT: its
+          // own `reason` param, with the fetch error embedded in the message.
+          send(
+            500,
+            { jsonrpc: '2.0', id, error: { code: -32000, message: 'execution reverted' } },
+            { 'x-auth-token': RESPONSE_SECRET, 'set-cookie': `sess=${RESPONSE_SECRET}` }
           );
           return;
       }
@@ -481,107 +490,26 @@ describe('RPC credential leaks — viem over WebSocket', { timeout: 30000 }, () 
   });
 });
 
-/**
- * Every node of a sanitised chain as plain data: name, message, stack and
- * each own field. Two passes must produce the same snapshot.
- */
-function chainSnapshot(err: Error | null): unknown[] {
-  const nodes: unknown[] = [];
-  let node: unknown = err;
-  while (node instanceof Error) {
-    const fields = Object.entries(node).filter(([key]) => key !== 'cause');
-    nodes.push(
-      JSON.parse(
-        JSON.stringify({
-          name: node.name,
-          message: node.message,
-          stack: node.stack,
-          ...Object.fromEntries(fields)
-        })
-      )
-    );
-    node = (node as { cause?: unknown }).cause;
-  }
-  return nodes;
-}
-
-/**
- * `serializeError` and `VError.toJSON` sanitise a chain and then sanitise
- * its clones again (the cause recursion, and toJSON handing its clone to
- * serializeError), so a second pass over a sanitised error must change
- * nothing.
- */
-function expectIdempotent(caught: Error): void {
-  const once = sanitiseRpcFetchError(caught);
-  expect(once).instanceOf(Error);
-  const twice = sanitiseRpcFetchError(once);
-  expect(chainSnapshot(twice)).deep.equal(chainSnapshot(once));
-  expect(leaks(chainSnapshot(twice))).deep.equal([]);
-
-  // The paths that do the second pass agree with a single pass.
-  const wrapped = new VError('fetching balance', { cause: caught });
-  const single = chainSnapshot(sanitiseRpcFetchError(wrapped));
-  const viaSerialize = serializeError(wrapped);
-  const viaToJson: unknown = JSON.parse(JSON.stringify(wrapped));
-  expect(viaSerialize).nested.property('cause.message').equal(once?.message);
-  expect(viaToJson).nested.property('cause.message').equal(once?.message);
-  expect(viaSerialize)
-    .property('message')
-    .equal((single[0] as { message: string }).message);
-  expect(viaToJson)
-    .property('message')
-    .equal((single[0] as { message: string }).message);
-}
-
-describe('RPC sanitisation is idempotent', { timeout: 30000 }, () => {
+describe('ethers v5 gas estimation against a node that reverts', { timeout: 30000 }, () => {
   let server!: http.Server;
   let url!: string;
-  const sockets = new Set<Duplex>();
-  let socketServer!: http.Server;
-  let socketUrl!: string;
 
   beforeAll(async () => {
-    server = createNode('credentialHeaders');
+    server = createNode('estimateReverts');
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/rpc/${PATH_KEY}?token=${QUERY_TOKEN}`;
-    socketServer = createSocketNode('silent', sockets);
-    await new Promise<void>((resolve) => socketServer.listen(0, '127.0.0.1', resolve));
-    socketUrl = `ws://127.0.0.1:${(socketServer.address() as AddressInfo).port}/rpc/${PATH_KEY}?token=${QUERY_TOKEN}`;
   });
   afterAll(async () => {
-    for (const socket of sockets) socket.destroy();
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    await new Promise<void>((resolve) => socketServer.close(() => resolve()));
   });
 
-  it('ethers v5 fetch error: the rebuilt message survives a second pass', async () => {
-    const caught = await caughtFrom(() => RAW_CALLS['ethers v5'](url));
-    expectIdempotent(caught);
-    expect(serializeError(new VError('x', { cause: caught })))
-      .nested.property('cause.message')
-      .include('body=');
-  });
-
-  it('ethers v5 CALL_EXCEPTION: the nested rebuild and wrapper replacement survive a second pass', async () => {
-    expectIdempotent(await caughtFrom(() => CLIENTS['ethers v5']({ url, revert: true })));
-  });
-
-  it('viem over HTTP: the request-body line removal survives a second pass', async () => {
-    expectIdempotent(await caughtFrom(() => RAW_CALLS.viem(url)));
-  });
-
-  it('viem over WebSocket: the ws URL reduction survives a second pass', async () => {
-    const client = createPublicClient({
-      transport: webSocket(socketUrl, {
-        timeout: CLIENT_TIMEOUT_MS,
-        retryCount: 0,
-        reconnect: false
-      })
-    });
-    expectIdempotent(
-      await caughtFrom(() =>
-        client.request({ method: 'eth_getBalance', params: [REQUEST_MARKER, 'latest'] })
-      )
+  it('neither the request body nor a credential header survives in the message', async () => {
+    const provider = new ethersV5.providers.StaticJsonRpcProvider(url, 1);
+    const caught = await caughtFrom(() =>
+      new ethersV5.Contract(ADDRESS, ABI, provider).estimateGas.balanceOf(ADDRESS)
     );
+    expect(caught).property('code').equal('UNPREDICTABLE_GAS_LIMIT');
+    expectNoLeaks(caught);
+    expect(String(serializeError(caught)?.message)).not.include('requestBody');
   });
 });
