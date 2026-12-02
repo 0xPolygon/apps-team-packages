@@ -453,6 +453,18 @@ function walkCauseChain(err: Error): Error[] {
 type TextScrub = (text: string) => string;
 
 /**
+ * Every clone `sanitiseRpcFetchError` produces. `serializeError` and
+ * `VError.toJSON` sanitise and then hand the clones back to a path that
+ * sanitises again, so a second pass must change nothing. Running the
+ * detectors again cannot guarantee that: a clone carries projected fields,
+ * not the library's own, so it can match a different fingerprint (a v5
+ * clone's `info.requestUrl` matches v6) or rebuild an ethers v5 message
+ * from the wrong params. A clone is already safe, so it is returned or
+ * reused as it is.
+ */
+const sanitisedClones = new WeakSet<Error>();
+
+/**
  * The scrub applied to every node's `message`, `stack` and
  * `shortMessage`. Wrappers fold their cause's message into their own
  * (`VError` appends it; v5 stringifies a nested error into its params), so
@@ -575,24 +587,35 @@ function sanitiseNode(e: Error, projection: Projection | null, scrub: TextScrub)
  */
 export function sanitiseRpcFetchError(err: unknown): Error | null {
   if (!(err instanceof Error)) return null;
+  if (sanitisedClones.has(err)) return err;
 
-  const chain = walkCauseChain(err);
+  // A sanitised clone's `cause` is always another clone, so the chain
+  // splits into the nodes still to sanitise and an already-sanitised tail
+  // (present when an error wraps a clone) that is reused as it is.
+  const walked = walkCauseChain(err);
+  const tailIndex = walked.findIndex((node) => sanitisedClones.has(node));
+  const chain = tailIndex === -1 ? walked : walked.slice(0, tailIndex);
+  const tail = tailIndex === -1 ? null : (walked[tailIndex] ?? null);
+
   // Detect per-node so the rebuild applies only to the RPC node, leaving
   // any intermediate wrappers' info fields intact.
   const detections = chain.map(
     (node) =>
       detectV6(node as ErrorLike) ?? detectV5(node as ErrorLike) ?? detectViem(node as ErrorLike)
   );
-  const hit = detections.some((d) => d !== null);
+  const hit = tail !== null || detections.some((d) => d !== null);
   if (!hit) return null;
 
   const scrub = textScrubFor(chain, detections);
   const clones = chain.map((node, i) => sanitiseNode(node, detections[i] ?? null, scrub));
+  for (const clone of clones) sanitisedClones.add(clone);
   for (let i = 0; i < clones.length - 1; i++) {
     const link = clones[i];
     const next = clones[i + 1];
     if (link && next) (link as ErrorLike).cause = next;
   }
+  const last = clones.at(-1);
+  if (last && tail) (last as ErrorLike).cause = tail;
 
-  return clones[0] ?? null;
+  return clones[0] ?? tail;
 }
