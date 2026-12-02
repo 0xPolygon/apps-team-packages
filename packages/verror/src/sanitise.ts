@@ -281,12 +281,38 @@ function detectV6(err: ErrorLike): Projection | null {
 const V5_CODES = new Set(['SERVER_ERROR', 'TIMEOUT', 'NETWORK_ERROR']);
 
 /**
- * The shape of an ethers v5 message: the text the error was raised with
- * (`head`), an optional docs link, then every param as `key=<JSON>`, then
- * `code` and `version`.
+ * Splits an ethers v5 message — the text the error was raised with (`head`),
+ * an optional ` [ See: <docs link> ]`, then every param as `key=<JSON>`, then
+ * `code` and `version` — into its head, link and version. String searches
+ * rather than one regex: the message is library-supplied and a pattern with
+ * overlapping repetitions backtracks badly on a crafted one.
  */
-const V5_MESSAGE =
-  /^(?<head>.*?)(?<link> \[ See: [^\]]* \])? \(\w+=.*, version=(?<version>[^\s,()]+)\)$/s;
+const V5_PARAM_START = /\w+=/y;
+const V5_LAST_PARAM = ', version=';
+
+function splitV5Message(message: string): { head: string; link: string; version: string } | null {
+  if (!message.endsWith(')')) return null;
+  const versionAt = message.lastIndexOf(V5_LAST_PARAM);
+  if (versionAt === -1) return null;
+  const version = message.slice(versionAt + V5_LAST_PARAM.length, -1);
+  if (!/^[^\s,()]+$/.test(version)) return null;
+
+  for (
+    let at = message.indexOf(' (');
+    at !== -1 && at < versionAt;
+    at = message.indexOf(' (', at + 1)
+  ) {
+    V5_PARAM_START.lastIndex = at + 2;
+    if (!V5_PARAM_START.test(message)) continue;
+    const before = message.slice(0, at);
+    const linkAt = before.lastIndexOf(' [ See: ');
+    const hasLink = linkAt !== -1 && before.indexOf(']', linkAt) === before.length - 1;
+    return hasLink
+      ? { head: before.slice(0, linkAt), link: before.slice(linkAt), version }
+      : { head: before, link: '', version };
+  }
+  return null;
+}
 
 function hex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -324,10 +350,9 @@ function redactV5Params(err: Error): Record<string, unknown> {
 function rebuildV5Message(err: ErrorLike): string | null {
   const { reason, code } = err;
   if (typeof code !== 'string') return null;
-  const parsed = V5_MESSAGE.exec(err.message)?.groups;
-  const head = parsed?.head;
-  const version = parsed?.version;
-  if (head === undefined || !version) return null;
+  const parsed = splitV5Message(err.message);
+  if (!parsed) return null;
+  const { head, link, version } = parsed;
 
   // `reason` is the head unless the error was also raised with a `reason`
   // param, which overwrites it and is then part of the details.
@@ -341,7 +366,7 @@ function rebuildV5Message(err: ErrorLike): string | null {
     );
   }
   details.push(`code=${code}`, `version=${version}`);
-  return `${head}${parsed?.link ?? ''} (${details.join(', ')})`;
+  return `${head}${link} (${details.join(', ')})`;
 }
 
 function detectV5(err: ErrorLike): Projection | null {
