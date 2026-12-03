@@ -23,12 +23,18 @@ import { sanitiseRpcFetchError } from './sanitise.ts';
  */
 export function serializeError(err: unknown): Record<string, unknown> | undefined {
   if (!(err instanceof Error)) return undefined;
-  // Sanitise first so the rest of the function operates on a chain that
-  // is already URL-stripped. The clone chain produced by sanitisation is
-  // plain Errors (with `name`, `info`, `shortMessage` preserved where
-  // present), so the plain-Error branch below carries those through.
   const sanitised = sanitiseRpcFetchError(err);
-  const safe = sanitised ?? err;
+  return serializeNode(sanitised ?? err, sanitised !== null);
+}
+
+/**
+ * Serialises one node and, recursively, its causes. `sanitised` is true when
+ * the chain is the clone chain `sanitiseRpcFetchError` produced: it is
+ * serialised as it is, never sanitised again, because a clone carries
+ * projected fields rather than the library's own and would match a different
+ * fingerprint on a second pass.
+ */
+function serializeNode(safe: Error, sanitised: boolean): Record<string, unknown> {
   // VError (and subclasses like HTTPError) already have toJSON — delegate so
   // that subclass-specific fields (statusCode, errors, etc.) are included.
   // Sanitised clones are plain Errors and fall through to the plain branch.
@@ -52,15 +58,16 @@ export function serializeError(err: unknown): Record<string, unknown> | undefine
   // have been through no projection and can hold live library objects and
   // raw URLs — viem keeps the tokenised URL on a plain `err.url` — so
   // copying them onto the record would be the very leak this guards.
-  const native = sanitised ? { ...sanitised } : {};
+  const native = sanitised ? { ...safe } : {};
   const sourceShort = (safe as { shortMessage?: unknown }).shortMessage;
   const sourceInfo = (safe as { info?: unknown }).info;
+  const cause = (safe as { cause?: unknown }).cause;
   return {
     ...native,
     name: safe.name,
     message: safe.message,
     shortMessage: typeof sourceShort === 'string' ? sourceShort : safe.message,
-    cause: serializeError((safe as { cause?: unknown }).cause),
+    cause: cause instanceof Error ? serializeNode(cause, sanitised) : undefined,
     info:
       sourceInfo && typeof sourceInfo === 'object' && !Array.isArray(sourceInfo)
         ? (sourceInfo as Record<string, unknown>)
@@ -152,20 +159,11 @@ export class VError extends Error {
   }
 
   toJSON(): Record<string, unknown> {
-    // Defence in depth: callers may invoke toJSON directly via
-    // `JSON.stringify(verror)` without going through `serializeError`.
-    // Sanitise here too so the URL-stripping guarantee holds on both
-    // entry paths. When the call came in via `serializeError`, this
-    // second sanitise is a no-op (idempotent) walk on an already-clean
-    // chain.
-    const safe = sanitiseRpcFetchError(this) ?? this;
-    if (safe !== this) {
-      // Sanitised clone is a plain Error — `serializeError` dispatches
-      // it to the plain-Error branch, preserving `name`, `info`,
-      // `shortMessage` from the clone and walking the rest of the chain.
-      const serialized = serializeError(safe);
-      if (serialized) return serialized;
-    }
+    // Callers may invoke toJSON directly via `JSON.stringify(verror)`
+    // without going through `serializeError`, so sanitise here too. The
+    // clone chain is serialised as it is.
+    const safe = sanitiseRpcFetchError(this);
+    if (safe) return serializeNode(safe, true);
     return {
       name: this.name,
       message: this.message,
