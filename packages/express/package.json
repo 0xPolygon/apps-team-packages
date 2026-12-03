@@ -71,7 +71,7 @@
     "@asteasolutions/zod-to-openapi": "^8.0.0",
     "@polygonlabs/logger": "^4.0.0",
     "@polygonlabs/openapi-registry": "^3.0.0",
-    "@polygonlabs/verror": "^1.2.0",
+    "@polygonlabs/verror": "^1.2.1",
     "express": ">=5",
     "zod": "^4.0.0"
   },
