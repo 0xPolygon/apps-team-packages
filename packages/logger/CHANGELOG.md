@@ -1,5 +1,14 @@
 # @polygonlabs/logger
 
+## 4.0.1
+
+### Patch Changes
+
+- [#101](https://github.com/0xPolygon/apps-team-packages/pull/101) [`d96bcd1`](https://github.com/0xPolygon/apps-team-packages/commit/d96bcd1c9baa31a11c11a5c7451156c249a78d8e) Thanks [@MaximusHaximus](https://github.com/MaximusHaximus)! - The error passed to the Sentry adapter has every URL in its message and stack reduced to its origin, the same as the logged error
+
+- Updated dependencies [[`01279a7`](https://github.com/0xPolygon/apps-team-packages/commit/01279a73ce42b805ae2cc1359fe750a646b3d8b2)]:
+  - @polygonlabs/verror@1.2.2
+
 ## 4.0.0
 
 ### Patch Changes
