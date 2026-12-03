@@ -54,16 +54,44 @@ describe('sanitiseRpcFetchError — non-ethers inputs', () => {
     expect(sanitiseRpcFetchError({ info: { requestUrl: 'http://x' } })).equal(null);
   });
 
-  it('returns null for a plain Error with a URL in its message but no library fingerprint', () => {
-    // HTTP clients we have no detector for (web3, custom fetch wrappers,
-    // generic node-fetch failures) that leak URLs only via `err.message`
-    // are out of scope — without a structural fingerprint we can't safely
-    // distinguish a leaky RPC error from a benign error that happens to
-    // mention a URL. The viem and ethers detectors below cover the
-    // libraries the team actually uses; add another when a new RPC
-    // library shows up.
+  it('reduces URLs to their origin in a plain Error with no library fingerprint', () => {
     const err = new Error('fetch failed: https://api.example/private?token=X returned 401');
-    expect(sanitiseRpcFetchError(err)).equal(null);
+    const sanitised = sanitiseRpcFetchError(err);
+    expect(sanitised?.message).equal('fetch failed: https://api.example returned 401');
+    expect(sanitised?.stack ?? '').not.contain('token=X');
+  });
+
+  it('reduces URLs in a plain Error wrapped in a VError, in every serialised form', () => {
+    const wrapped = new VError('calling upstream', {
+      cause: new Error('fetch failed: https://api.example/rpc/PATHKEY?token=TOKEN returned 401'),
+      info: { attempt: 2 }
+    });
+    for (const text of [
+      JSON.stringify(serializeError(wrapped)),
+      JSON.stringify(wrapped),
+      JSON.stringify(sanitiseRpcFetchError(wrapped)?.message)
+    ]) {
+      expect(text).not.contain('PATHKEY');
+      expect(text).not.contain('TOKEN');
+      expect(text).contain('https://api.example returned 401');
+    }
+    expect(serializeError(wrapped)).nested.property('info.attempt', 2);
+  });
+
+  it('keeps the primitive fields of an error whose message carries a URL', () => {
+    const err = Object.assign(new Error('upstream https://api.example/x?token=TOKEN failed'), {
+      statusCode: 502,
+      endpoint: 'https://api.example/x?token=TOKEN',
+      config: { url: 'https://api.example/x?token=TOKEN' }
+    });
+    const wrapped = new VError('calling upstream', { cause: err });
+    for (const record of [serializeError(err), serializeError(wrapped)?.cause]) {
+      expect(record).property('statusCode', 502);
+      expect(record).property('endpoint', 'https://api.example');
+      expect(record).not.property('config');
+    }
+    expect(JSON.stringify(serializeError(wrapped))).not.contain('TOKEN');
+    expect(JSON.stringify(wrapped)).not.contain('TOKEN');
   });
 
   it('returns a sanitised Error for an Error-shaped object carrying info.requestUrl', () => {

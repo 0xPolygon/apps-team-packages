@@ -237,8 +237,9 @@ type ErrorLike = Error & Record<string, unknown>;
 /**
  * Ethers v6 fingerprint: `err.info` is an object containing `requestUrl`.
  * Preserves all other info fields (e.g. `responseStatus`, `responseBody`) so
- * operators keep useful debug context; only `requestUrl` is rewritten to
- * its origin.
+ * operators keep useful debug context; `requestUrl` is rewritten to its
+ * origin, and a node can echo the request URL back in `responseBody`, so
+ * URLs in it are reduced to their origin too.
  *
  * `err.response` and `err.request` are the `FetchResponse`/`FetchRequest`
  * instances, projected to plain objects under their own names. Projecting
@@ -253,6 +254,9 @@ function detectV6(err: ErrorLike): Projection | null {
   const safeInfo: Record<string, unknown> = { ...source };
   if (typeof safeInfo.requestUrl === 'string') {
     safeInfo.requestUrl = tryOrigin(safeInfo.requestUrl);
+  }
+  if (typeof safeInfo.responseBody === 'string') {
+    safeInfo.responseBody = stripUrlsInPlace(safeInfo.responseBody);
   }
 
   const projection: Projection = { info: safeInfo };
@@ -459,10 +463,8 @@ function detectViem(err: ErrorLike): Projection | null {
  * nested error included — published the token. Verified against a real
  * ethers 5.8 contract call against a reverting node.
  *
- * This does not widen *what* counts as an RPC fetch error: detection still
- * requires a genuine v5/v6/viem fingerprint on some node. It only makes the
- * nodes reachable. An error with a non-fetch code and no nested fetch error
- * is still not detected.
+ * This only makes the nodes reachable; what counts as a hit is decided in
+ * `sanitiseChain`.
  */
 function walkCauseChain(err: Error): Error[] {
   const chain: Error[] = [];
@@ -532,6 +534,10 @@ function textScrubFor(chain: Error[], detections: (Projection | null)[]): TextSc
  *     the same shape. Fields the projection doesn't name are dropped, so
  *     v5's `body`/`responseText`/`requestBody` and every library's
  *     request headers never reach the clone.
+ *   - If it is not the RPC node, its own enumerable string, number and
+ *     boolean fields (`statusCode`, a `url` string) are copied, strings
+ *     reduced to their origin; objects stay out, since they may be live
+ *     library instances or hold credentials.
  *   - If it is not the RPC node but carries a generic `info` (typical
  *     VError), that info is preserved as-is. We do not deep-scrub VError
  *     info values: callers own that namespace, and collateral URL-stripping
@@ -546,6 +552,14 @@ function textScrubFor(chain: Error[], detections: (Projection | null)[]): TextSc
  */
 function sanitiseNode(e: Error, projection: Projection | null, scrub: TextScrub): Error {
   const clone = new Error(scrub(e.message));
+  if (!projection) {
+    for (const [key, value] of Object.entries(e)) {
+      if (typeof value === 'string') (clone as ErrorLike)[key] = stripUrlsInPlace(value);
+      else if (typeof value === 'number' || typeof value === 'boolean') {
+        (clone as ErrorLike)[key] = value;
+      }
+    }
+  }
   clone.name = e.name;
   if (e.stack) clone.stack = scrub(e.stack);
 
@@ -566,13 +580,16 @@ function sanitiseNode(e: Error, projection: Projection | null, scrub: TextScrub)
 
 /**
  * If `err` — or any error in its `.cause` chain — looks like an ethers v5,
- * ethers v6, or viem RPC fetch error, returns a sanitised clone of the
- * error: the full cause chain is preserved node-for-node with every
- * `message` and `stack` URL-stripped, the detected node's own fields
- * projected to scrubbed values under the library's own key names, and
- * intermediate `VError`/`WError` wrappers kept intact with their own
- * `info` and stack traces. Returns `null` for any other error shape,
- * letting the caller fall through to default handling.
+ * ethers v6, or viem RPC fetch error, or carries a URL in its `message`,
+ * `stack` or `shortMessage`, returns a sanitised clone of the error: the
+ * full cause chain is preserved node-for-node with every URL reduced to its
+ * origin, a detected node's own fields projected to scrubbed values under
+ * the library's own key names, and intermediate `VError`/`WError` wrappers
+ * kept intact with their own `info` and stack traces. A URL in the text
+ * is enough because an RPC server can echo the request URL inside a
+ * JSON-RPC error message, which the client raises without any library
+ * fingerprint. Returns `null` when the chain has neither, letting the
+ * caller fall through to default handling.
  *
  * Because the projection keeps native names, a consumer that needs to
  * classify a failure it is about to retry — rate-limited vs upstream 5xx
@@ -615,6 +632,13 @@ export function sanitiseRpcFetchError(err: unknown): Error | null {
   }
 }
 
+function hasUrlToReduce(node: Error): boolean {
+  const { shortMessage } = node as ErrorLike;
+  return [node.message, node.stack, shortMessage].some(
+    (text) => typeof text === 'string' && stripUrlsInPlace(text) !== text
+  );
+}
+
 function sanitiseChain(err: Error): Error | null {
   const chain = walkCauseChain(err);
   // Detect per-node so the rebuild applies only to the RPC node, leaving
@@ -623,7 +647,10 @@ function sanitiseChain(err: Error): Error | null {
     (node) =>
       detectV6(node as ErrorLike) ?? detectV5(node as ErrorLike) ?? detectViem(node as ErrorLike)
   );
-  const hit = detections.some((d) => d !== null);
+  // A node whose text carries a URL is a hit too: an RPC server can echo the
+  // request URL inside a JSON-RPC error message, and the client then raises
+  // an error with no library fingerprint at all.
+  const hit = detections.some((d) => d !== null) || chain.some(hasUrlToReduce);
   if (!hit) return null;
 
   const scrub = textScrubFor(chain, detections);
