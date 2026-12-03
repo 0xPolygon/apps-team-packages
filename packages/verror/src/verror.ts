@@ -66,7 +66,11 @@ function serializeNode(safe: Error, sanitised: boolean): Record<string, unknown>
   return {
     ...native,
     ...(sanitised && Array.isArray(members)
-      ? { errors: members.map((m) => (m instanceof Error ? serializeNode(m, isSanitisedClone(m)) : m)) }
+      ? {
+          errors: members.map((m) =>
+            m instanceof Error ? serializeNode(m, isSanitisedClone(m)) : m
+          )
+        }
       : {}),
     name: safe.name,
     message: safe.message,
