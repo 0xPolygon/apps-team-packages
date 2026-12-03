@@ -1,6 +1,6 @@
 import type { VErrorOptions } from './types.ts';
 
-import { sanitiseRpcFetchError } from './sanitise.ts';
+import { isSanitisedClone, sanitiseRpcFetchError } from './sanitise.ts';
 
 /**
  * Serialises any Error to the canonical VError JSON shape so that the full
@@ -66,7 +66,7 @@ function serializeNode(safe: Error, sanitised: boolean): Record<string, unknown>
   return {
     ...native,
     ...(sanitised && Array.isArray(members)
-      ? { errors: members.map((m) => (m instanceof Error ? serializeNode(m, true) : m)) }
+      ? { errors: members.map((m) => (m instanceof Error ? serializeNode(m, isSanitisedClone(m)) : m)) }
       : {}),
     name: safe.name,
     message: safe.message,

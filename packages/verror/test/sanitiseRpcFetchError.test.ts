@@ -946,3 +946,18 @@ describe('serializeError when sanitising throws', () => {
     expect(record).property('message').include('https://host.example');
   });
 });
+
+describe('serializeError on an AggregateError with one URL-bearing member', () => {
+  it('serialises the other members as it would alone', () => {
+    const leaky = new Error('fetch failed https://rpc.example/KEY?token=TOK');
+    const quiet = Object.assign(new Error('timeout'), {
+      request: { headers: { authorization: 'Bearer SECRET' } }
+    });
+    const record = serializeError(new AggregateError([leaky, quiet]));
+    const json = JSON.stringify(record);
+    expect(json).not.contain('SECRET');
+    expect(json).not.contain('KEY');
+    expect(json).contain('https://rpc.example');
+    expect(record).nested.property('errors[1]').deep.equal(serializeError(quiet));
+  });
+});

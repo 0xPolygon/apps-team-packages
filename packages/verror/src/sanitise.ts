@@ -235,6 +235,17 @@ type Projection = Record<string, unknown>;
 type ErrorLike = Error & Record<string, unknown>;
 
 /**
+ * The clones `sanitiseNode` produced. Only these are safe to spread onto a
+ * serialised record; an aggregate's members that needed no sanitising stay
+ * the caller's own errors in the same list.
+ */
+const clones = new WeakSet<Error>();
+
+export function isSanitisedClone(err: Error): boolean {
+  return clones.has(err);
+}
+
+/**
  * A node can echo the request URL back in a response body or in the
  * JSON-RPC error ethers v6 keeps at `info.error`, so URLs in both are
  * reduced to their origin.
@@ -590,6 +601,7 @@ function textScrubFor(chain: Error[], detections: (Projection | null)[]): TextSc
  */
 function sanitiseNode(e: Error, projection: Projection | null, scrub: TextScrub): Error {
   const clone = new Error(scrub(e.message));
+  clones.add(clone);
   if (!projection) {
     for (const [key, value] of Object.entries(e)) {
       if (typeof value === 'string') (clone as ErrorLike)[key] = stripUrlsInPlace(value);
