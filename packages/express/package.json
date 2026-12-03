@@ -69,9 +69,9 @@
   },
   "peerDependencies": {
     "@asteasolutions/zod-to-openapi": "^8.0.0",
-    "@polygonlabs/logger": "^4.0.0",
+    "@polygonlabs/logger": "^4.0.1",
     "@polygonlabs/openapi-registry": "^3.0.0",
-    "@polygonlabs/verror": "^1.2.1",
+    "@polygonlabs/verror": "^1.2.2",
     "express": ">=5",
     "zod": "^4.0.0"
   },
