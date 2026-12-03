@@ -72,7 +72,9 @@ type Mode =
   | 'connectionReset'
   | 'slow'
   | 'credentialHeaders'
-  | 'estimateReverts';
+  | 'estimateReverts'
+  | 'echoUrl200'
+  | 'echoUrl500';
 
 /**
  * Fails the way a node fails. `eth_chainId` is always answered so each
@@ -160,6 +162,17 @@ function createNode(mode: Mode): http.Server {
               'set-cookie': `sess=${RESPONSE_SECRET}`
             }
           );
+          return;
+        case 'echoUrl200':
+        case 'echoUrl500':
+          send(mode === 'echoUrl200' ? 200 : 500, {
+            jsonrpc: '2.0',
+            id,
+            error: {
+              code: -32000,
+              message: `upstream error for http://${req.headers.host}${req.url} (provider unavailable)`
+            }
+          });
           return;
         case 'estimateReverts':
           // The shape that makes ethers v5 raise UNPREDICTABLE_GAS_LIMIT: its
@@ -512,4 +525,94 @@ describe('ethers v5 gas estimation against a node that reverts', { timeout: 3000
     expectNoLeaks(caught);
     expect(String(serializeError(caught)?.message)).not.include('requestBody');
   });
+});
+
+function expectEchoSanitised({ caught, url }: { caught: unknown; url: string }): void {
+  expect(caught).instanceOf(Error);
+  expect(leaks(caught)).members(['PATH_KEY', 'QUERY_TOKEN']);
+
+  const wrapped = new VError('fetching', { cause: caught as Error });
+  const { origin } = new URL(url);
+  for (const record of [
+    serializeError(caught),
+    serializeError(wrapped),
+    JSON.parse(JSON.stringify(wrapped))
+  ]) {
+    expect(leaks(record)).deep.equal([]);
+    expect(JSON.stringify(record)).contain(origin);
+    expect(JSON.stringify(record)).contain('provider unavailable');
+  }
+}
+
+describe('RPC credential leaks — a node that echoes the request URL in its error', () => {
+  for (const mode of ['echoUrl200', 'echoUrl500'] as const) {
+    describe(mode, { timeout: 30000 }, () => {
+      let server!: http.Server;
+      let url!: string;
+
+      beforeAll(async () => {
+        server = createNode(mode);
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        const { port } = server.address() as AddressInfo;
+        url = `http://127.0.0.1:${port}/rpc/${PATH_KEY}?token=${QUERY_TOKEN}`;
+      });
+      afterAll(async () => {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      });
+
+      it('ethers v6: the origin and the message survive, the path key and token do not', async () => {
+        const provider = new JsonRpcProvider(new FetchRequest(url), Network.from(1), {
+          staticNetwork: true,
+          batchMaxCount: 1
+        });
+        let caught: unknown;
+        try {
+          await provider.getBalance(ADDRESS);
+        } catch (error) {
+          caught = error;
+        }
+        provider.destroy();
+        expectEchoSanitised({ caught, url });
+      });
+
+      it('ethers v6 eth_call: the origin and the message survive, the path key and token do not', async () => {
+        const provider = new JsonRpcProvider(new FetchRequest(url), Network.from(1), {
+          staticNetwork: true,
+          batchMaxCount: 1
+        });
+        let caught: unknown;
+        try {
+          await new Contract(ADDRESS, ABI, provider).balanceOf(ADDRESS);
+        } catch (error) {
+          caught = error;
+        }
+        provider.destroy();
+        if (mode === 'echoUrl200') expect(caught).property('code').equal('CALL_EXCEPTION');
+        expectEchoSanitised({ caught, url });
+      });
+
+      it('Promise.any over two ethers v6 providers: every member is sanitised', async () => {
+        const providers = [1, 2].map(
+          () =>
+            new JsonRpcProvider(new FetchRequest(url), Network.from(1), {
+              staticNetwork: true,
+              batchMaxCount: 1
+            })
+        );
+        let caught: unknown;
+        try {
+          await Promise.any(providers.map(async (p) => p.getBalance(ADDRESS)));
+        } catch (error) {
+          caught = error;
+        }
+        providers.forEach((p) => p.destroy());
+        expect(caught).instanceOf(AggregateError);
+        expect(leaks((caught as AggregateError).errors)).members(['PATH_KEY', 'QUERY_TOKEN']);
+        const record = serializeError(caught);
+        expect(leaks(record)).deep.equal([]);
+        expect(record).nested.property('errors').lengthOf(2);
+        expect(JSON.stringify(record)).contain(new URL(url).origin);
+      });
+    });
+  }
 });

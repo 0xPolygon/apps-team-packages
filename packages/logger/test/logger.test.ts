@@ -462,6 +462,19 @@ describe('Sentry integration', () => {
     expect(sentry.captureMessage).not.toHaveBeenCalled();
   });
 
+  it('hands Sentry the error with URLs reduced to their origin', async () => {
+    const sentry = { captureException: vi.fn(), captureMessage: vi.fn() };
+    const { destination, records } = makeCapture();
+    const logger = await createLogger({ destination, sentry });
+    const err = new Error('upstream https://api.example/rpc/PATHKEY?token=TOKEN failed');
+    logger.error({ err }, 'upstream failed');
+
+    const [captured] = sentry.captureException.mock.calls[0] as [Error];
+    expect(captured.message).equal('upstream https://api.example failed');
+    expect(captured.stack).not.contain('TOKEN');
+    expect(JSON.stringify(records())).not.contain('TOKEN');
+  });
+
   it('calls captureException on logger.fatal({ err })', async () => {
     const sentry = { captureException: vi.fn(), captureMessage: vi.fn() };
     const { destination } = makeCapture();

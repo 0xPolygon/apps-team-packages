@@ -176,7 +176,8 @@ export async function createLogger(options?: CreateLoggerOptions): Promise<Logge
             if (err !== obj['err']) (args as unknown[])[0] = { ...obj, err };
 
             // Capture in Sentry for error and fatal.
-            if (level >= PINO_ERROR_LEVEL) options?.sentry?.captureException(err);
+            if (level >= PINO_ERROR_LEVEL)
+              options?.sentry?.captureException(sanitiseRpcFetchError(err) ?? err);
           }
         }
         method.apply(this, args);
