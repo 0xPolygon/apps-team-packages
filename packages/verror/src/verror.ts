@@ -62,8 +62,12 @@ function serializeNode(safe: Error, sanitised: boolean): Record<string, unknown>
   const sourceShort = (safe as { shortMessage?: unknown }).shortMessage;
   const sourceInfo = (safe as { info?: unknown }).info;
   const cause = (safe as { cause?: unknown }).cause;
+  const members = (safe as { errors?: unknown }).errors;
   return {
     ...native,
+    ...(sanitised && Array.isArray(members)
+      ? { errors: members.map((m) => (m instanceof Error ? serializeNode(m, true) : m)) }
+      : {}),
     name: safe.name,
     message: safe.message,
     shortMessage: typeof sourceShort === 'string' ? sourceShort : safe.message,

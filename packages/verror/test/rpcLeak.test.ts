@@ -527,6 +527,23 @@ describe('ethers v5 gas estimation against a node that reverts', { timeout: 3000
   });
 });
 
+function expectEchoSanitised({ caught, url }: { caught: unknown; url: string }): void {
+  expect(caught).instanceOf(Error);
+  expect(leaks(caught)).members(['PATH_KEY', 'QUERY_TOKEN']);
+
+  const wrapped = new VError('fetching', { cause: caught as Error });
+  const { origin } = new URL(url);
+  for (const record of [
+    serializeError(caught),
+    serializeError(wrapped),
+    JSON.parse(JSON.stringify(wrapped))
+  ]) {
+    expect(leaks(record)).deep.equal([]);
+    expect(JSON.stringify(record)).contain(origin);
+    expect(JSON.stringify(record)).contain('provider unavailable');
+  }
+}
+
 describe('RPC credential leaks — a node that echoes the request URL in its error', () => {
   for (const mode of ['echoUrl200', 'echoUrl500'] as const) {
     describe(mode, { timeout: 30000 }, () => {
@@ -555,20 +572,46 @@ describe('RPC credential leaks — a node that echoes the request URL in its err
           caught = error;
         }
         provider.destroy();
-        expect(caught).instanceOf(Error);
-        expect(leaks(caught)).members(['PATH_KEY', 'QUERY_TOKEN']);
+        expectEchoSanitised({ caught, url });
+      });
 
-        const wrapped = new VError('fetching balance', { cause: caught as Error });
-        const { origin } = new URL(url);
-        for (const record of [
-          serializeError(caught),
-          serializeError(wrapped),
-          JSON.parse(JSON.stringify(wrapped))
-        ]) {
-          expect(leaks(record)).deep.equal([]);
-          expect(JSON.stringify(record)).contain(origin);
-          expect(JSON.stringify(record)).contain('provider unavailable');
+      it('ethers v6 eth_call: the origin and the message survive, the path key and token do not', async () => {
+        const provider = new JsonRpcProvider(new FetchRequest(url), Network.from(1), {
+          staticNetwork: true,
+          batchMaxCount: 1
+        });
+        let caught: unknown;
+        try {
+          await new Contract(ADDRESS, ABI, provider).balanceOf(ADDRESS);
+        } catch (error) {
+          caught = error;
         }
+        provider.destroy();
+        if (mode === 'echoUrl200') expect(caught).property('code').equal('CALL_EXCEPTION');
+        expectEchoSanitised({ caught, url });
+      });
+
+      it('Promise.any over two ethers v6 providers: every member is sanitised', async () => {
+        const providers = [1, 2].map(
+          () =>
+            new JsonRpcProvider(new FetchRequest(url), Network.from(1), {
+              staticNetwork: true,
+              batchMaxCount: 1
+            })
+        );
+        let caught: unknown;
+        try {
+          await Promise.any(providers.map(async (p) => p.getBalance(ADDRESS)));
+        } catch (error) {
+          caught = error;
+        }
+        providers.forEach((p) => p.destroy());
+        expect(caught).instanceOf(AggregateError);
+        expect(leaks((caught as AggregateError).errors)).members(['PATH_KEY', 'QUERY_TOKEN']);
+        const record = serializeError(caught);
+        expect(leaks(record)).deep.equal([]);
+        expect(record).nested.property('errors').lengthOf(2);
+        expect(JSON.stringify(record)).contain(new URL(url).origin);
       });
     });
   }

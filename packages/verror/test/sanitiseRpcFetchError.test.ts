@@ -78,6 +78,39 @@ describe('sanitiseRpcFetchError — non-ethers inputs', () => {
     expect(serializeError(wrapped)).nested.property('info.attempt', 2);
   });
 
+  // Shaped like an AxiosError (axios is not a dependency of this package):
+  // `isAxiosError`, the request config with its credentials, and a `toJSON`
+  // that returns the config, which is what axios's own does.
+  it('projects an axios-shaped error to its status and the origin of the request URL', () => {
+    const config = {
+      url: 'https://api.example/rpc/PATHKEY?token=TOKEN',
+      headers: { Authorization: 'Bearer AUTHTOKEN' },
+      data: '{"secret":"BODYSECRET"}'
+    };
+    const err = Object.assign(new Error('Request failed with status code 500'), {
+      name: 'AxiosError',
+      isAxiosError: true,
+      code: 'ERR_BAD_RESPONSE',
+      config,
+      request: { path: '/rpc/PATHKEY?token=TOKEN' },
+      response: { status: 500, data: 'BODYSECRET', headers: { 'set-cookie': 'sess=AUTHTOKEN' } },
+      toJSON: () => ({ message: err.message, config })
+    });
+    const wrapped = new VError('calling upstream', { cause: err });
+    for (const record of [serializeError(err), serializeError(wrapped)?.cause]) {
+      expect(record).property('name', 'AxiosError');
+      expect(record).property('message', 'Request failed with status code 500');
+      expect(record).property('code', 'ERR_BAD_RESPONSE');
+      expect(record).nested.property('response.status', 500);
+      expect(record).nested.property('config.url', 'https://api.example');
+    }
+    for (const text of [JSON.stringify(serializeError(wrapped)), JSON.stringify(wrapped)]) {
+      for (const secret of ['PATHKEY', 'TOKEN', 'AUTHTOKEN', 'BODYSECRET']) {
+        expect(text).not.contain(secret);
+      }
+    }
+  });
+
   it('keeps the primitive fields of an error whose message carries a URL', () => {
     const err = Object.assign(new Error('upstream https://api.example/x?token=TOKEN failed'), {
       statusCode: 502,

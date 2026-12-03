@@ -235,6 +235,30 @@ type Projection = Record<string, unknown>;
 type ErrorLike = Error & Record<string, unknown>;
 
 /**
+ * A node can echo the request URL back in a response body or in the
+ * JSON-RPC error ethers v6 keeps at `info.error`, so URLs in both are
+ * reduced to their origin.
+ */
+function reduceInfoUrls(info: Record<string, unknown>): Record<string, unknown> {
+  const safe = { ...info };
+  if (typeof safe.responseBody === 'string')
+    safe.responseBody = stripUrlsInPlace(safe.responseBody);
+  const inner = asRecord(safe.error);
+  if (typeof inner?.message === 'string') {
+    safe.error = { ...inner, message: stripUrlsInPlace(inner.message) };
+  }
+  return safe;
+}
+
+/**
+ * An ethers v6 `CALL_EXCEPTION` raised for a JSON-RPC error carries that
+ * error under `info.error` and has no `requestUrl`, so no fingerprint matches.
+ */
+function isV6CallException(err: ErrorLike): boolean {
+  return err.code === 'CALL_EXCEPTION' && asRecord(err.info) !== null;
+}
+
+/**
  * Ethers v6 fingerprint: `err.info` is an object containing `requestUrl`.
  * Preserves all other info fields (e.g. `responseStatus`, `responseBody`) so
  * operators keep useful debug context; `requestUrl` is rewritten to its
@@ -250,13 +274,9 @@ function detectV6(err: ErrorLike): Projection | null {
   const info = err.info;
   if (!info || typeof info !== 'object' || !('requestUrl' in info)) return null;
 
-  const source = info as Record<string, unknown>;
-  const safeInfo: Record<string, unknown> = { ...source };
+  const safeInfo = reduceInfoUrls(info as Record<string, unknown>);
   if (typeof safeInfo.requestUrl === 'string') {
     safeInfo.requestUrl = tryOrigin(safeInfo.requestUrl);
-  }
-  if (typeof safeInfo.responseBody === 'string') {
-    safeInfo.responseBody = stripUrlsInPlace(safeInfo.responseBody);
   }
 
   const projection: Projection = { info: safeInfo };
@@ -451,6 +471,24 @@ function detectViem(err: ErrorLike): Projection | null {
 }
 
 /**
+ * axios fingerprint: `isAxiosError`. An `AxiosError` carries its whole
+ * request `config` — the tokenised URL, the `Authorization` header and the
+ * request body — and `toJSON()` returns it, so none of it is copied. The
+ * projection keeps axios's own names for what is safe: `response.status` and
+ * the origin of `config.url`.
+ */
+function detectAxios(err: ErrorLike): Projection | null {
+  if (err.isAxiosError !== true) return null;
+
+  const projection: Projection = {};
+  const url = asRecord(err.config)?.url;
+  if (typeof url === 'string') projection.config = { url: tryOrigin(url) };
+  const status = asRecord(err.response)?.status;
+  if (typeof status === 'number') projection.response = { status };
+  return projection;
+}
+
+/**
  * Walk an error's chain of nested errors into a flat, cycle-safe array.
  *
  * `.cause` covers `VError` and native `new Error(msg, { cause })`. `.error`
@@ -573,7 +611,9 @@ function sanitiseNode(e: Error, projection: Projection | null, scrub: TextScrub)
   if (projection) {
     Object.assign(clone, projection);
   } else if (source.info && typeof source.info === 'object') {
-    (clone as ErrorLike).info = source.info;
+    (clone as ErrorLike).info = isV6CallException(source)
+      ? reduceInfoUrls(source.info as Record<string, unknown>)
+      : source.info;
   }
   return clone;
 }
@@ -632,9 +672,24 @@ export function sanitiseRpcFetchError(err: unknown): Error | null {
   }
 }
 
+/**
+ * The members of an `AggregateError` (`Promise.any`) or `MultiError` are
+ * errors in their own right, outside the `.cause` chain. Returns the member
+ * list with each one sanitised, or `null` when none of them needed it.
+ */
+function sanitiseMembers(node: Error): unknown[] | null {
+  const { errors } = node as ErrorLike;
+  if (!Array.isArray(errors)) return null;
+  const safe = errors.map((m: unknown) => (m instanceof Error ? sanitiseRpcFetchError(m) : null));
+  return safe.some((m) => m !== null) ? errors.map((m: unknown, i) => safe[i] ?? m) : null;
+}
+
 function hasUrlToReduce(node: Error): boolean {
   const { shortMessage } = node as ErrorLike;
-  return [node.message, node.stack, shortMessage].some(
+  const inner = isV6CallException(node as ErrorLike)
+    ? asRecord(asRecord((node as ErrorLike).info)?.error)?.message
+    : undefined;
+  return [node.message, node.stack, shortMessage, inner].some(
     (text) => typeof text === 'string' && stripUrlsInPlace(text) !== text
   );
 }
@@ -645,16 +700,28 @@ function sanitiseChain(err: Error): Error | null {
   // any intermediate wrappers' info fields intact.
   const detections = chain.map(
     (node) =>
-      detectV6(node as ErrorLike) ?? detectV5(node as ErrorLike) ?? detectViem(node as ErrorLike)
+      detectV6(node as ErrorLike) ??
+      detectV5(node as ErrorLike) ??
+      detectViem(node as ErrorLike) ??
+      detectAxios(node as ErrorLike)
   );
+  const members = chain.map(sanitiseMembers);
   // A node whose text carries a URL is a hit too: an RPC server can echo the
   // request URL inside a JSON-RPC error message, and the client then raises
   // an error with no library fingerprint at all.
-  const hit = detections.some((d) => d !== null) || chain.some(hasUrlToReduce);
+  const hit =
+    detections.some((d) => d !== null) ||
+    chain.some(hasUrlToReduce) ||
+    members.some((m) => m !== null);
   if (!hit) return null;
 
   const scrub = textScrubFor(chain, detections);
-  const clones = chain.map((node, i) => sanitiseNode(node, detections[i] ?? null, scrub));
+  const clones = chain.map((node, i) => {
+    const clone = sanitiseNode(node, detections[i] ?? null, scrub);
+    const safeMembers = members[i];
+    if (safeMembers) (clone as ErrorLike).errors = safeMembers;
+    return clone;
+  });
   for (let i = 0; i < clones.length - 1; i++) {
     const link = clones[i];
     const next = clones[i + 1];
