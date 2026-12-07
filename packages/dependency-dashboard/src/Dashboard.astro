@@ -1,0 +1,349 @@
+---
+import type { DashboardConfig } from './config.ts';
+import type { DashboardModel } from './model.ts';
+
+import { validateDashboard } from './config.ts';
+import {
+  guardrailDomainButtonsHTML,
+  launchpadBrowseHTML,
+  launchpadCardsHTML,
+  legendHTML,
+  notesHTML
+} from './markup.ts';
+
+interface Props {
+  config: DashboardConfig;
+  model: DashboardModel;
+}
+
+const { config, model } = Astro.props;
+const { branding, flow, launchpad, legend, notes, overlay, view } = config;
+// The review chip and the link table it opens exist only when some link facet
+// value is marked for review.
+const hasReview = (config.edgeFacets ?? []).some((f) => f.values.some((v) => v.needsReview));
+// A bad config or model fails the build with every problem listed, rather than
+// shipping a page that renders wrong.
+validateDashboard({ config, model });
+const showGroupByRepo =
+  view?.groupByRepoToggle !== false && model.entities.some((e) => e.repo !== undefined);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{branding.documentTitle}</title>
+    <link rel="icon" href={branding.faviconHref} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body data-view="launchpad">
+    {/* The set:html fragments are built by markup.ts, which escapes every config value. */}
+    {/* eslint-disable astro/no-set-html-directive */}
+    <header>
+      <button type="button" class="header-brand" id="brand-home" title="Back to start">
+        <svg
+          class="brand-hex"
+          viewBox="0 0 24 24"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <path fill={branding.logoFill} d={branding.logoPath}></path>
+        </svg>
+        <span class="brand-text">
+          <span class="brand-title">{branding.title}</span>
+          <span class="brand-subtitle">{branding.subtitle}</span>
+        </span>
+      </button>
+
+      <!-- Always visible (launchpad AND graph view) — "what do the tiers mean"
+           should be answerable from anywhere in the dashboard, not just once
+           you're inside a scoped/focus view. Content filled by dashboard.ts
+           from the same CRITICALITY_TIER_DEFINITIONS the rail's info icon
+           tooltip reads, so the two affordances can't disagree. -->
+      <Fragment set:html={legendHTML({ legend })} />
+      <Fragment set:html={notesHTML({ notes })} />
+
+      <div class="controls graph-only">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="6.5" cy="6.5" r="4.5" stroke="currentColor" stroke-width="1.5"></circle>
+            <path d="M10 10L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+            ></path>
+          </svg>
+          <input
+            type="text"
+            class="search-box"
+            id="search"
+            placeholder={branding.searchPlaceholder}
+            autocomplete="off"
+            role="combobox"
+            aria-label="Search entities"
+            aria-expanded="false"
+            aria-controls="search-results"
+            aria-autocomplete="list"
+          />
+          <ul
+            id="search-results"
+            class="search-results"
+            role="listbox"
+            aria-label="Search results"
+            hidden
+          >
+          </ul>
+        </div>
+
+        <div
+          class="btn-group renderer-toggle"
+          id="renderer-toggle"
+          role="group"
+          aria-label="Render scope as table or graph"
+          hidden
+        >
+          <button type="button" class="layout-btn" id="btn-view-table" aria-pressed="false"
+            >Table</button
+          >
+          <button type="button" class="layout-btn" id="btn-view-graph" aria-pressed="false"
+            >Graph</button
+          >
+          {
+            flow && (
+              <button type="button" class="layout-btn" id="btn-view-flow" aria-pressed="false">
+                Flow
+              </button>
+            )
+          }
+        </div>
+
+        <div class="view-options" id="view-options">
+          <button
+            type="button"
+            id="view-options-btn"
+            class="fit-btn"
+            aria-expanded="false"
+            aria-controls="view-options-menu"
+          >
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Zm5.9 2.8c0-.4 0-.8-.1-1.1l1.6-1.2-1.5-2.6-1.9.7c-.6-.5-1.2-.9-1.9-1.1L9.8.8H6.2l-.3 1.9c-.7.2-1.3.6-1.9 1.1l-1.9-.7L.6 5.7l1.6 1.2c-.1.3-.1.7-.1 1.1s0 .8.1 1.1L.6 10.3l1.5 2.6 1.9-.7c.6.5 1.2.9 1.9 1.1l.3 1.9h3.6l.3-1.9c.7-.2 1.3-.6 1.9-1.1l1.9.7 1.5-2.6-1.6-1.2c.1-.3.1-.7.1-1.1Z"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linejoin="round"></path>
+            </svg>
+            View
+          </button>
+          <div id="view-options-menu" class="view-options-menu" hidden>
+            <div class="menu-label">Layout</div>
+            <div class="btn-group">
+              <button type="button" class="layout-btn" id="btn-dagre" aria-pressed="false"
+                >Hierarchical</button
+              >
+              <button type="button" class="layout-btn active" id="btn-cose" aria-pressed="true"
+                >Force</button
+              >
+            </div>
+            <button type="button" class="fit-btn menu-fit" id="btn-fit">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M2 5.5V2.5h3M14 5.5V2.5h-3M2 10.5v3h3M14 10.5v3h-3"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"></path>
+              </svg>
+              Fit to view
+            </button>
+            <label class="toggle-label">
+              <input type="checkbox" id="hide-isolated" checked />
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+              <span class="toggle-text">Hide isolated</span>
+            </label>
+            {
+              showGroupByRepo && (
+                <label class="toggle-label">
+                  <input type="checkbox" id="group-by-repo" />
+                  <span class="toggle-track">
+                    <span class="toggle-thumb" />
+                  </span>
+                  <span class="toggle-text">Group by repo</span>
+                </label>
+              )
+            }
+            {
+              overlay && (
+                <label class="toggle-label" title={overlay.toggleTitle}>
+                  <input type="checkbox" id="show-deprecation-effects" />
+                  <span class="toggle-track">
+                    <span class="toggle-thumb" />
+                  </span>
+                  <span class="toggle-text">{overlay.toggleLabel}</span>
+                </label>
+              )
+            }
+          </div>
+        </div>
+
+        <button type="button" class="fit-btn" id="btn-start">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="M2.5 8.5 8 3l5.5 5.5M4 7.5V13h8V7.5"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path>
+          </svg>
+          Start
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ── State 0: Launchpad — a router, not a dashboard ─────────────── -->
+      <section id="launchpad" aria-labelledby="launchpad-title">
+        <div class="lp-inner">
+          <h1 id="launchpad-title">What do you want to know?</h1>
+          <p class="lp-subtitle">{launchpad.subtitle}</p>
+
+          <div class="lp-search search-wrap">
+            <svg class="search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="6.5" cy="6.5" r="4.5" stroke="currentColor" stroke-width="1.5"></circle>
+              <path d="M10 10L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+              ></path>
+            </svg>
+            <input
+              type="text"
+              class="search-box lp-search-box"
+              id="hero-search"
+              placeholder={branding.searchPlaceholder}
+              autocomplete="off"
+              role="combobox"
+              aria-label="Search entities"
+              aria-expanded="false"
+              aria-controls="hero-search-results"
+              aria-autocomplete="list"
+            />
+            <ul
+              id="hero-search-results"
+              class="search-results lp-search-results"
+              role="listbox"
+              aria-label="Search results"
+              hidden
+            >
+            </ul>
+          </div>
+          <p id="hero-search-hint" class="lp-search-hint" hidden>
+            Pick a service — its focus view shows everything that depends on it.
+          </p>
+
+          <!-- Blast-radius leaderboard — shown when "What breaks if X breaks?"
+               primes the search: every entity ranked by transitive runtime
+               dependents, for the X the user didn't know to search for. -->
+          <section id="blast-leaderboard" aria-labelledby="blast-leaderboard-title" hidden>
+            <h2 id="blast-leaderboard-title" class="lp-domains-title">
+              Or pick from the blast-radius leaderboard
+            </h2>
+            <p class="lp-blast-sub">
+              Ranked by how many entities break — directly or through any chain of runtime
+              dependencies — if this one breaks.
+            </p>
+            <div id="blast-table" class="lp-blast-table"></div>
+          </section>
+
+          <div class="lp-cards">
+            <Fragment set:html={launchpadCardsHTML({ config })} />
+          </div>
+
+          <Fragment set:html={launchpadBrowseHTML({ config, model })} />
+        </div>
+      </section>
+
+      <!-- ── State 1: Graph view — rail (SCOPE) · canvas (FOCUS) · panel (INSPECT) ── -->
+      <div id="graph-view" hidden>
+        <nav id="scope-rail" aria-label="Scope"></nav>
+
+        <div id="canvas-wrap">
+          <div id="cy"></div>
+
+          <!-- Table renderer — the canvas's inventory sibling for scoped views -->
+          <div id="table-view" hidden></div>
+
+          {flow && <div id="flow-view" hidden />}
+          {hasReview && <div id="links-view" hidden />}
+          {hasReview && <button type="button" id="review-chip" class="review-chip" hidden />}
+
+          <div id="focus-banner" hidden></div>
+
+          <div id="guardrail" class="canvas-overlay" hidden>
+            <div class="overlay-box">
+              <p class="overlay-title">
+                This view has <strong id="guardrail-count">0</strong> nodes
+              </p>
+              <p class="overlay-sub">
+                Too many to answer anything. Narrow it down — or render it anyway.
+              </p>
+              <div class="guardrail-domains" role="group" aria-label="Narrow to a domain">
+                <Fragment set:html={guardrailDomainButtonsHTML({ model })} />
+              </div>
+              <div class="overlay-actions">
+                <button type="button" class="overlay-btn" id="btn-guardrail-search"
+                  >Search for an entity</button
+                >
+                <button type="button" class="overlay-btn overlay-btn--ghost" id="btn-render-anyway"
+                  >Render anyway</button
+                >
+              </div>
+            </div>
+          </div>
+
+          <div id="empty-state" class="canvas-overlay" hidden>
+            <div class="overlay-box">
+              <p class="overlay-title">Nothing in scope</p>
+              <p class="overlay-sub">
+                Every row is unchecked or filtered out — enable rows in the scope rail.
+              </p>
+            </div>
+          </div>
+
+          <!-- Deep link to an id that resolves to no entity — surfaced instead of a
+               silent fall-through to the launchpad, so a mistyped link reads as an
+               error rather than as the app "going home" on its own. -->
+          <div id="not-found" class="canvas-overlay" role="alert" hidden>
+            <div class="overlay-box">
+              <p class="overlay-title">Entity not found</p>
+              <p class="overlay-sub" id="not-found-sub"></p>
+              <div class="overlay-actions">
+                <button type="button" class="overlay-btn" id="btn-not-found-search"
+                  >Search for an entity</button
+                >
+                <button type="button" class="overlay-btn overlay-btn--ghost" id="btn-not-found-home"
+                  >Back to launchpad</button
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside id="detail-panel" aria-label="Entity details">
+          <button class="detail-close" id="detail-close" aria-label="Close panel" type="button">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M2 2l12 12M14 2L2 14"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"></path>
+            </svg>
+          </button>
+          <div id="detail-content"></div>
+        </aside>
+      </div>
+
+      <div id="edge-tooltip" role="presentation"></div>
+    </main>
+
+    <slot />
+  </body>
+</html>
