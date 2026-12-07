@@ -1,0 +1,91 @@
+{
+  "name": "@polygonlabs/dependency-dashboard",
+  "version": "0.0.0",
+  "description": "Schema-neutral Astro dependency dashboard: give it a model of entities and edges plus a config, and it renders a launchpad, scope rail, graph, table, flow view, inspect panel and search, with URL-addressable state.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "keywords": [
+    "astro-component",
+    "withastro",
+    "dependency-graph",
+    "dashboard",
+    "cytoscape"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0xPolygon/apps-team-packages.git",
+    "directory": "packages/dependency-dashboard"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./Dashboard.astro": "./dist/Dashboard.astro",
+      "./config": {
+        "types": "./dist/config.d.ts",
+        "import": "./dist/config.js"
+      },
+      "./model": {
+        "types": "./dist/model.d.ts",
+        "import": "./dist/model.js"
+      },
+      "./client": {
+        "types": "./dist/scripts/dashboard.d.ts",
+        "import": "./dist/scripts/dashboard.js"
+      },
+      "./styles/dashboard.css": "./dist/styles/dashboard.css",
+      "./styles/flow.css": "./dist/styles/flow.css"
+    }
+  },
+  "exports": {
+    "./Dashboard.astro": "./dist/Dashboard.astro",
+    "./config": {
+      "@polygonlabs/source": "./src/config.ts",
+      "types": "./dist/config.d.ts",
+      "import": "./dist/config.js"
+    },
+    "./model": {
+      "@polygonlabs/source": "./src/model.ts",
+      "types": "./dist/model.d.ts",
+      "import": "./dist/model.js"
+    },
+    "./client": {
+      "@polygonlabs/source": "./src/scripts/dashboard.ts",
+      "types": "./dist/scripts/dashboard.d.ts",
+      "import": "./dist/scripts/dashboard.js"
+    },
+    "./styles/dashboard.css": "./dist/styles/dashboard.css",
+    "./styles/flow.css": "./dist/styles/flow.css"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo",
+    "CHANGELOG.md",
+    "MIGRATION.md"
+  ],
+  "scripts": {
+    "build": "pnpm run typecheck && tsc -b tsconfig.lib.json && node scripts/copy-assets.ts",
+    "build:clean": "pnpm run typecheck && rm -rf dist out-tsc *.tsbuildinfo && tsc -b tsconfig.lib.json && node scripts/copy-assets.ts",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "clean": "rm -rf node_modules dist out-tsc *.tsbuildinfo",
+    "prepublishOnly": "pnpm run build"
+  },
+  "dependencies": {
+    "cytoscape": "^3.30.2",
+    "cytoscape-dagre": "^2.5.0",
+    "zod": "^4.3.6"
+  },
+  "peerDependencies": {
+    "astro": "^6.0.0"
+  },
+  "devDependencies": {
+    "@polygonlabs/apps-team-lint": "workspace:*",
+    "@tsconfig/node-ts": "^23.0.0",
+    "@tsconfig/node24": "^24.0.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.3"
+  }
+}
