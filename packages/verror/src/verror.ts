@@ -67,7 +67,7 @@ function serializeNode(safe: Error, sanitised: boolean): Record<string, unknown>
     ...native,
     ...(sanitised && Array.isArray(members)
       ? {
-          errors: members.map((m) =>
+          errors: members.map((m: unknown) =>
             m instanceof Error ? serializeNode(m, isSanitisedClone(m)) : m
           )
         }
@@ -81,6 +81,19 @@ function serializeNode(safe: Error, sanitised: boolean): Record<string, unknown>
         ? (sourceInfo as Record<string, unknown>)
         : {}
   };
+}
+
+/**
+ * The `name` an error's constructor prototype carries, the last fallback in
+ * `VError#toString`. `Function#prototype` is typed `any`, so the value is
+ * read as `unknown` and narrowed; every prototype chain here ends at
+ * `Error.prototype`, whose `name` is the string `'Error'`.
+ */
+function prototypeName(ctor: { readonly prototype: unknown }): string {
+  const proto = ctor.prototype;
+  if (typeof proto !== 'object' || proto === null) return '';
+  const name: unknown = Reflect.get(proto, 'name');
+  return typeof name === 'string' ? name : '';
 }
 
 export class VError extends Error {
@@ -162,7 +175,7 @@ export class VError extends Error {
     const name =
       (Object.prototype.hasOwnProperty.call(this, 'name') && this.name) ||
       this.constructor.name ||
-      this.constructor.prototype.name;
+      prototypeName(this.constructor);
     return this.message ? `${name}: ${this.message}` : name;
   }
 
@@ -272,7 +285,7 @@ export class VError extends Error {
   static errorForEach(err: Error, func: (e: Error) => void): void {
     if (!(err instanceof Error)) throw new Error('err must be an Error');
     if (typeof func !== 'function') throw new Error('func (func) is required');
-    if ((err as unknown as Record<symbol, unknown>)[MULTIERROR_SYMBOL] === true) {
+    if (Reflect.get(err, MULTIERROR_SYMBOL) === true) {
       for (const e of (err as MultiError).errors) func(e);
     } else {
       func(err);
@@ -333,7 +346,7 @@ export class WError extends VError {
     // before any subclass instance-field initialisers have run. Any class
     // extending WError (or any class that sets the same marker on its own
     // prototype, e.g. `HTTPError`) is treated as a boundary wrapper.
-    (WError.prototype as unknown as Record<symbol, unknown>)[WERROR_SYMBOL] = true;
+    Reflect.set(WError.prototype, WERROR_SYMBOL, true);
   }
 
   // Type-narrowing constructor: WError exists to wrap something, so
