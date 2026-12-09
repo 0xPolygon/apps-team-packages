@@ -2,7 +2,7 @@
 import type { DashboardConfig } from './config.ts';
 import type { DashboardModel } from './model.ts';
 
-import { defaultEdgeKind, validateDashboard } from './config.ts';
+import { validateDashboard } from './config.ts';
 import {
   guardrailDomainButtonsHTML,
   launchpadBrowseHTML,
@@ -24,8 +24,13 @@ const hasReview = (config.edgeFacets ?? []).some((f) => f.values.some((v) => v.n
 // A bad config or model fails the build with every problem listed, rather than
 // shipping a page that renders wrong.
 validateDashboard({ config, model });
-// Mid-sentence, so in lower case: a label is written for a heading.
-const defaultKindLabel = defaultEdgeKind(config).label.toLowerCase();
+// Blast radius counts only the edge kinds flagged blastRadius, so the sentence
+// names those. Mid-sentence, so in lower case: a label is written for a heading.
+const blastKindLabels = config.edgeKinds
+  .filter((k) => k.blastRadius)
+  .map((k) => k.label.toLowerCase())
+  .join(' or ');
+const blastChain = blastKindLabels === '' ? 'dependencies' : `${blastKindLabels} dependencies`;
 const showGroupBySecondary =
   view?.groupBySecondaryToggle !== false && model.entities.some((e) => e.repo !== undefined);
 ---
@@ -257,7 +262,7 @@ const showGroupBySecondary =
             </h2>
             <p class="lp-blast-sub">
               Ranked by how many entities break — directly or through any chain of
-              {defaultKindLabel} dependencies — if this one breaks.
+              {blastChain} — if this one breaks.
             </p>
             <div id="blast-table" class="lp-blast-table"></div>
           </section>

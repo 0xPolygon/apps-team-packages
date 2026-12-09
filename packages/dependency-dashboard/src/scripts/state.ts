@@ -472,7 +472,7 @@ export function flagCounts({
 // inflates them. The model is immutable for the page's lifetime and small, so
 // each map is computed once per model on first use and cached.
 
-export interface RuntimeConnections {
+export interface BlastConnections {
   dependents: number;
   dependencies: number;
 }
@@ -482,7 +482,7 @@ function isBlastEdge(edge: Edge): boolean {
 }
 
 interface ModelMetrics {
-  direct: Map<string, RuntimeConnections>;
+  direct: Map<string, BlastConnections>;
   consumersOf: Map<string, string[]>;
   transitive: Map<string, number>;
 }
@@ -493,8 +493,8 @@ function metrics(): ModelMetrics {
   const model = dashboardModel();
   const cached = metricsCache.get(model);
   if (cached) return cached;
-  const direct = new Map<string, RuntimeConnections>();
-  const entry = (id: string): RuntimeConnections => {
+  const direct = new Map<string, BlastConnections>();
+  const entry = (id: string): BlastConnections => {
     let c = direct.get(id);
     if (!c) {
       c = { dependents: 0, dependencies: 0 };
@@ -521,15 +521,15 @@ function metrics(): ModelMetrics {
 
 // Direct blast-edge counts for one entity: how many things it uses, and how
 // many things use it.
-export function runtimeConnections(id: string): RuntimeConnections {
+export function blastConnections(id: string): BlastConnections {
   return metrics().direct.get(id) ?? { dependents: 0, dependencies: 0 };
 }
 
 // BFS from a seed set across reversed blast edges — everything reached breaks
 // (directly or through intermediaries) if every seed breaks. Excludes the seeds
 // themselves from the returned set (matching the "blast radius" semantics
-// transitiveRuntimeDependents already uses for a single id).
-export function transitiveRuntimeDependentsOf(seedIds: Iterable<string>): Set<string> {
+// blastRadiusCount already uses for a single id).
+export function blastRadiusOf(seedIds: Iterable<string>): Set<string> {
   const adjacency = metrics().consumersOf;
   const seeds = [...seedIds];
   const seen = new Set<string>(seeds);
@@ -550,11 +550,11 @@ export function transitiveRuntimeDependentsOf(seedIds: Iterable<string>): Set<st
 
 // Transitive blast radius: the number of distinct entities that break
 // (directly or through any chain of blast edges) if this entity breaks.
-export function transitiveRuntimeDependents(id: string): number {
+export function blastRadiusCount(id: string): number {
   const { transitive } = metrics();
   let count = transitive.get(id);
   if (count === undefined) {
-    count = transitiveRuntimeDependentsOf([id]).size;
+    count = blastRadiusOf([id]).size;
     transitive.set(id, count);
   }
   return count;

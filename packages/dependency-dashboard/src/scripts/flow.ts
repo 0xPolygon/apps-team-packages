@@ -373,9 +373,9 @@ function lookup<T extends { key: string }>(blocks: T[][]) {
 
 // ── Matrix ───────────────────────────────────────────────────────────────────
 
-// The config's matrix letters (flow.labels.cellLetters), P and C by default.
+// The config's matrix letters (flow.labels.cellLetters), E and R by default.
 function cellLetters(): { emit: string; receive: string } {
-  return dashboardConfig().flow?.labels.cellLetters ?? { emit: 'P', receive: 'C' };
+  return dashboardConfig().flow?.labels.cellLetters ?? { emit: 'E', receive: 'R' };
 }
 
 function cellHTML({ emit, receive }: { emit?: Edge; receive?: Edge }): string {

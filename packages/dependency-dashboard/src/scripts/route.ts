@@ -6,8 +6,8 @@
 // silently mean something else the day a default changes.
 //
 //   #/                                                  launchpad
-//   #/e/<id>?y=…&o=…&t=…&e=…&d=…&c=…&l=…&m=…            focus view
-//   #/g?v=table|graph&y=…&o=…&t=…&e=…&d=…&c=…&l=…&m=…   scoped view
+//   #/e/<id>?y=…&o=…&t=…&e=…&d=…&<site params>…          focus view
+//   #/g?v=table|graph&y=…&o=…&t=…&e=…&d=…&<site params>… scoped view
 //
 // View params:
 //

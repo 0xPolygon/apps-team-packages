@@ -48,8 +48,8 @@ import {
   hiddenBy,
   entityClass,
   entityDomains,
-  transitiveRuntimeDependents,
-  transitiveRuntimeDependentsOf
+  blastRadiusCount,
+  blastRadiusOf
 } from './state.ts';
 import { createTableView } from './table.ts';
 
@@ -70,7 +70,7 @@ function overlaySets(): { seeds: ReadonlySet<string>; impacted: ReadonlySet<stri
           .map((e) => e.id)
       : []
   );
-  overlayIds = { seeds, impacted: transitiveRuntimeDependentsOf(seeds) };
+  overlayIds = { seeds, impacted: blastRadiusOf(seeds) };
   return overlayIds;
 }
 
@@ -84,8 +84,8 @@ interface Crumb {
 interface AppState {
   view: 'launchpad' | 'graph';
   // Set when a deep link (#/e/<id>) references an id that resolves to no
-  // entity. Drives the not-found overlay instead of the old silent fall-through
-  // to the launchpad. Always cleared on any successful transition.
+  // entity. Drives the not-found overlay, so a broken link says so rather than
+  // silently landing on the launchpad. Always cleared on any successful transition.
   notFoundId: string | null;
   focusId: string | null;
   focusLabel: string | null;
@@ -548,7 +548,7 @@ function showBlastLeaderboard(): void {
     const onBoard = new Set(
       dashboardModel()
         .entities.filter((entity) => {
-          if (transitiveRuntimeDependents(entity.id) > 0) return true;
+          if (blastRadiusCount(entity.id) > 0) return true;
           const value = board ? entity.facets[board.facet] : undefined;
           return value !== undefined && board !== undefined && board.values.includes(value);
         })

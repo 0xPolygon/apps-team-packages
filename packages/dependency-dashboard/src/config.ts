@@ -280,7 +280,8 @@ export interface FlowConfig {
     // "3 messages <many>". Two forms because the verb agrees with the count.
     inside: { one: string; many: string };
     // The letters in a matrix cell for an actor that emits into, and receives
-    // from, the channel. Default "P" and "C" (producer, consumer).
+    // from, the channel. Default "E" and "R" (emit, receive), the names of
+    // the two roles here; a site sets its own domain's words.
     cellLetters?: { emit: string; receive: string };
   };
 }

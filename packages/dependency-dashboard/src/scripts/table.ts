@@ -17,7 +17,7 @@ import type { TableColumnConfig, TableRow } from '../config.ts';
 import { dashboardConfig } from '../config.ts';
 import { entityById, entityFill, glyphHTML, kindOfEntity } from './data.ts';
 import { escapeHtml } from './dom.ts';
-import { runtimeConnections, transitiveRuntimeDependents } from './state.ts';
+import { blastConnections, blastRadiusCount } from './state.ts';
 
 export interface TableSort {
   key: string;
@@ -29,7 +29,7 @@ export interface TableSort {
 function rowData(id: string): TableRow | null {
   const entity = entityById(id);
   if (!entity) return null;
-  const conns = runtimeConnections(id);
+  const conns = blastConnections(id);
   const kind = kindOfEntity(entity);
   return {
     entity,
@@ -39,7 +39,7 @@ function rowData(id: string): TableRow | null {
     summary: entity.summary ?? '',
     dependents: conns.dependents,
     dependencies: conns.dependencies,
-    blast: transitiveRuntimeDependents(id)
+    blast: blastRadiusCount(id)
   };
 }
 

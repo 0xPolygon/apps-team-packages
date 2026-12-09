@@ -47,7 +47,7 @@ export interface ElementOptions {
   // so buildElements never needs its own on/off branch: an empty set simply
   // flags nothing. flaggedIds are entities carrying the overlay's flag;
   // impactedIds are their transitive blast-radius dependents (computed by the
-  // orchestrator via transitiveRuntimeDependentsOf — graph.ts stays a renderer,
+  // orchestrator via blastRadiusOf — graph.ts stays a renderer,
   // it doesn't own blast-radius traversal).
   flaggedIds: ReadonlySet<string>;
   impactedIds: ReadonlySet<string>;
@@ -152,13 +152,13 @@ export function buildElements(
   for (const entity of model.entities) {
     if (!includedNodeIds.has(entity.id)) continue;
     const kind = kindOfEntity(entity);
-    const svcParent =
+    const groupParent =
       entity.group && activeGroups.has(entity.group)
         ? `${GROUP_FOCUS_PREFIX}${entity.group}`
         : null;
     const repoParent =
-      !svcParent && groupBySecondary && entity.repo ? `secondary:${entity.repo.id}` : null;
-    const parent = svcParent ?? repoParent ?? undefined;
+      !groupParent && groupBySecondary && entity.repo ? `secondary:${entity.repo.id}` : null;
+    const parent = groupParent ?? repoParent ?? undefined;
     const borderColor = kind.external
       ? kind.external.borderColor
       : kind.border === 'domain'
@@ -332,7 +332,7 @@ export function buildElements(
     const look = dress([e]);
     // An edge touching an external kind only renders when that kind's row is on
     // (both endpoints must be included); flag it so it paints as the muted
-    // dashed boundary edge, distinct from our first-class dependency edges.
+    // dashed boundary edge, distinct from edges between the dataset's own entities.
     const externalEdge = [e.from, e.to].some((end) => {
       const entity = index.byId.get(end);
       return entity ? kindConfig(entity.kind)?.external !== undefined : false;
@@ -557,7 +557,7 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
   if (boundary) {
     // Edges to/from an external (unowned) kind: muted + dashed in the boundary
     // colour. These only appear when the external row is on, and the encoding
-    // tells the reader the far end isn't something we run. Placed after the
+    // tells the reader the far end is outside the dataset. Placed after the
     // kind/indirect/relation rules so the boundary encoding wins on the overlay
     // edges. Kept below the highlight rules so hover still overrides.
     styles.push({
@@ -697,7 +697,7 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
       {
         // Part 2: everything transitively depending on a flagged entity —
         // grayed out: obvious at a glance, but visually subordinate to the
-        // flagged node itself. transitiveRuntimeDependentsOf excludes the seed
+        // flagged node itself. blastRadiusOf excludes the seed
         // set, so a node is never flagged both ways at once.
         selector: 'node[impacted = 1]',
         style: {
@@ -935,8 +935,8 @@ export function createCanvas({
 
   function init(elements: cytoscape.ElementDefinition[], layoutName: LayoutName): void {
     if (cy) cy.destroy();
-    // The custom wheelSensitivity is a deliberate, long-standing tuning choice
-    // for this dashboard; cytoscape logs an unconditional warning for it at
+    // The custom wheelSensitivity is deliberate (the default zooms too far per
+    // wheel step); cytoscape logs an unconditional warning for it at
     // construction. Suppress warnings only across the constructor call so
     // genuine runtime warnings (bad style mappings etc.) still surface.
     cytoscape.warnings(false);
