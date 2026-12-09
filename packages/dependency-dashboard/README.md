@@ -158,5 +158,7 @@ Three things to know when switching these on:
 ## Tests
 
 `test/` runs against an invented dataset in `test/fixtures/` (in the repository, not in the
-published package): the config validator, the escaping of model values in table cells and
-selectors, the prototype-key guard, and the canvas hover text.
+published package): the config validator (`config.test.ts`), the escaping of model values
+and the prototype-key guard (`security.test.ts`), the canvas hover text (`edge-hover.test.ts`),
+the URL codec (`route.test.ts`), what each focus and scope shows (`scope.test.ts`) and the
+flow view (`flow.test.ts`).

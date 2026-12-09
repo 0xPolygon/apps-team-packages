@@ -410,7 +410,7 @@ export function renderRail({
   // Edge-kind and domain counts are model-wide constants — they never shift
   // with rail state, unlike the per-class counts above. The Σ prefix + distinct
   // styling + tooltip mark them as totals so the two count kinds can't be
-  // mistaken for one another (a usability-test trust failure).
+  // mistaken for one another: a total read as a scoped count looks wrong.
   const totalCount = (n: number, what: string) =>
     `<span class="rail-count rail-count-total" title="${n} ${escapeHtml(what)} in the whole model — a constant total, unaffected by scope">Σ ${n}</span>`;
 
