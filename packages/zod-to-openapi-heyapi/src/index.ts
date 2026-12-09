@@ -745,7 +745,7 @@ export async function defineRegistryClientConfig(
     registry: opts.registry,
     schemasFrom: opts.schemasFrom,
     outputDir: outputPath,
-    generatorClass: OpenApiGeneratorV3 as unknown as GeneratorClass,
+    generatorClass: OpenApiGeneratorV3,
     $: dsl,
     tanstackReactQuery: tanstack
   });
@@ -1457,16 +1457,16 @@ function emitParseTransformer({
 
   // Body — either `Schema.parseAsync(data)` or
   // `z.union([A, B, ...]).parseAsync(data)`.
-  const transformerBody =
-    schemaSymbols.length === 1
-      ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        dsl(schemaSymbols[0]!.sym as any)
-      : dsl(zSymbol)
-          .attr('union')
-          .call(
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            dsl.array(...schemaSymbols.map(({ sym }) => dsl(sym) as any)) as any
-          );
+  const onlySchemaSymbol = schemaSymbols.length === 1 ? schemaSymbols[0] : undefined;
+  const transformerBody = onlySchemaSymbol
+    ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      dsl(onlySchemaSymbol.sym as any)
+    : dsl(zSymbol)
+        .attr('union')
+        .call(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          dsl.array(...schemaSymbols.map(({ sym }) => dsl(sym) as any)) as any
+        );
 
   // Return type — `Promise<z.output<typeof Schema>>` or
   // `Promise<z.output<typeof A> | z.output<typeof B> | ...>`.
@@ -1819,11 +1819,12 @@ function emitSdkWrapper({
       );
     }
 
+    const onlySlotEntry = slotEntries.length === 1 ? slotEntries[0] : undefined;
     // Closure so each call returns a fresh DSL node — re-using one node has
     // produced double-rendered output in some DSL paths.
     const slotKeyUnion = (): unknown =>
-      slotEntries.length === 1
-        ? dsl.type.literal(slotEntries[0]![0])
+      onlySlotEntry
+        ? dsl.type.literal(onlySlotEntry[0])
         : // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (dsl.type.or as (...args: any[]) => unknown)(
             ...slotEntries.map(([slot]) => dsl.type.literal(slot))
@@ -3452,7 +3453,7 @@ function emitTagGuard({
       .const(guardSymbol as any)
       .export()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .assign(dsl(arrow as unknown as Expression) as any)
+      .assign(dsl(arrow) as any)
   );
 }
 
@@ -3572,7 +3573,7 @@ function emitUnionTagGuard({
       .const(guardSymbol as any)
       .export()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .assign(dsl(arrow as unknown as Expression) as any)
+      .assign(dsl(arrow) as any)
   );
 }
 
