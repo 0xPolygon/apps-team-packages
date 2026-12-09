@@ -1,7 +1,6 @@
 // Config- and model-driven fragments of the page markup, returned as strings so
 // Dashboard.astro can splice them in. They are strings, not Astro loops, so
-// that the launchpad keeps the source markup's exact whitespace, which a
-// compiled template does not reproduce. Each fragment is rooted at column 0
+// every config value passes through the escaping helpers below in one file. Each fragment is rooted at column 0
 // with items joined by newlines; callers indent it to taste. A fragment whose
 // feature the config or model omits is the empty string.
 
@@ -9,8 +8,8 @@ import type { DashboardConfig } from './config.ts';
 import type { DashboardModel } from './model.ts';
 
 // Config values are trusted fixed strings, but still escaped so a stray "<" or
-// "&" in a title cannot break the page. Apostrophes are left alone: the page's
-// own markup writes them literally, and the build output must match.
+// "&" in a title cannot break the page. Apostrophes are left alone: every value
+// lands in text or a double-quoted attribute, where they are harmless.
 function text(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -85,7 +84,8 @@ ${indent({ block: domainTilesHTML({ model }), by: '  ' })}
   const tiles = config.launchpad.facetTiles ?? [];
   facetTilesHTML({ config }).forEach((html, i) => {
     const tile = tiles[i];
-    const note = tile?.note ? `<!-- ${tile.note} -->\n` : '';
+    // text() turns ">" into "&gt;", so a note cannot close the comment early.
+    const note = tile?.note ? `<!-- ${text(tile.note)} -->\n` : '';
     blocks.push(`${note}<h2 class="lp-domains-title">${text(tile?.title ?? '')}</h2>
 <div class="lp-domains">
 ${indent({ block: html, by: '  ' })}
@@ -116,24 +116,24 @@ function indent({ block, by }: { block: string; by: string }): string {
 // empty when the config has none.
 export function notesHTML({ notes }: { notes: DashboardConfig['notes'] }): string {
   if (!notes) return '';
-  return `<div class="tier-legend data-notes" id="data-notes">
+  return `<div class="header-popover data-notes" id="data-notes">
   <button type="button" id="data-notes-btn" class="fit-btn data-notes-btn" aria-expanded="false" aria-controls="data-notes-popover" title="${attr(notes.title)}"><span class="info-icon" aria-hidden="true">!</span>
 ${text(notes.buttonLabel)}
 </button>
-  <div id="data-notes-popover" class="tier-legend-popover data-notes-popover" role="dialog" aria-label="${attr(notes.dialogLabel)}" hidden></div>
+  <div id="data-notes-popover" class="header-popover-panel data-notes-popover" role="dialog" aria-label="${attr(notes.dialogLabel)}" hidden></div>
 </div>`;
 }
 
 // The header's legend popover trigger and (empty) popover, whose content
 // dashboard.ts fills from config.legend.contentHTML. Empty when the config has
-// no legend. The label sits on its own lines so the button's text reads the same
-// as the hand-written markup it replaced.
+// no legend. The label sits on its own line so the button's text keeps the
+// surrounding whitespace the stylesheet's spacing assumes.
 export function legendHTML({ legend }: { legend: DashboardConfig['legend'] }): string {
   if (!legend) return '';
-  return `<div class="tier-legend" id="tier-legend">
-  <button type="button" id="tier-legend-btn" class="fit-btn" aria-expanded="false" aria-controls="tier-legend-popover" title="${attr(legend.title)}"><span class="info-icon" aria-hidden="true">ⓘ</span>
+  return `<div class="header-popover" id="legend">
+  <button type="button" id="legend-btn" class="fit-btn" aria-expanded="false" aria-controls="legend-popover" title="${attr(legend.title)}"><span class="info-icon" aria-hidden="true">ⓘ</span>
 ${text(legend.buttonLabel)}
 </button>
-  <div id="tier-legend-popover" class="tier-legend-popover" role="dialog" aria-label="${attr(legend.dialogLabel)}" hidden></div>
+  <div id="legend-popover" class="header-popover-panel" role="dialog" aria-label="${attr(legend.dialogLabel)}" hidden></div>
 </div>`;
 }

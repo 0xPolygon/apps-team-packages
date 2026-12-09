@@ -17,13 +17,13 @@ function resultIconHTML(item: SearchItem): string {
   if (icon) {
     const path = dashboardConfig().iconPaths[icon.key] ?? '';
     return (
-      `<svg class="search-result-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="color:${icon.color}" aria-hidden="true">` +
-      `<path fill="currentColor" d="${path}"/></svg>`
+      `<svg class="search-result-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="color:${escapeHtml(icon.color)}" aria-hidden="true">` +
+      `<path fill="currentColor" d="${escapeHtml(path)}"/></svg>`
     );
   }
   // fallback: colored dot
   const shapeClass = item.glyphShape === 'diamond' ? 'shape-diamond' : '';
-  return `<span class="search-result-dot ${shapeClass}" style="background:${item.color}"></span>`;
+  return `<span class="search-result-dot ${shapeClass}" style="background:${escapeHtml(item.color)}"></span>`;
 }
 
 export interface SearchBox {
@@ -85,13 +85,13 @@ export function createSearchBox({
         .map((item, i) => {
           const typeLabel = item.subtype ?? item.typeLabel;
           const showId = item.label !== item.id;
-          return `<li class="search-result-item" role="option" id="${listbox.id}-opt-${i}" aria-selected="false" data-index="${i}">
+          return `<li class="search-result-item" role="option" id="${escapeHtml(listbox.id)}-opt-${i}" aria-selected="false" data-index="${i}">
             ${resultIconHTML(item)}
             <span class="search-result-text">
               <span class="search-result-name">${escapeHtml(item.label)}</span>
               ${showId ? `<span class="search-result-id">${escapeHtml(item.id)}</span>` : ''}
             </span>
-            <span class="search-result-type" style="background:${item.color}22;border-color:${item.color}44">${escapeHtml(typeLabel)}</span>
+            <span class="search-result-type" style="background:${escapeHtml(item.color)}22;border-color:${escapeHtml(item.color)}44">${escapeHtml(typeLabel)}</span>
           </li>`;
         })
         .join('');

@@ -24,6 +24,7 @@ import {
   EDGE_COLOR,
   EDGE_VIA_COLOR,
   domainColor,
+  edgeHoverText,
   entityFill,
   entityIcon,
   groupLabel,
@@ -40,15 +41,15 @@ const CAVEAT_MARK = '⚠';
 const CAVEAT_COLOR = '#fb923c';
 
 export interface ElementOptions {
-  groupByRepo: boolean;
+  groupBySecondary: boolean;
   edgeShown: (e: Edge) => boolean;
   // The overlay (config.overlay) — both default to empty sets when it is off,
   // so buildElements never needs its own on/off branch: an empty set simply
-  // flags nothing. deprecatedIds are entities carrying the overlay's flag;
+  // flags nothing. flaggedIds are entities carrying the overlay's flag;
   // impactedIds are their transitive blast-radius dependents (computed by the
   // orchestrator via transitiveRuntimeDependentsOf — graph.ts stays a renderer,
   // it doesn't own blast-radius traversal).
-  deprecatedIds: ReadonlySet<string>;
+  flaggedIds: ReadonlySet<string>;
   impactedIds: ReadonlySet<string>;
 }
 
@@ -57,7 +58,7 @@ export interface ElementOptions {
 // containers, nodes, and edges.
 export function buildElements(
   includedNodeIds: ReadonlySet<string>,
-  { groupByRepo, edgeShown, deprecatedIds, impactedIds }: ElementOptions
+  { groupBySecondary, edgeShown, flaggedIds, impactedIds }: ElementOptions
 ): cytoscape.ElementDefinition[] {
   const config = dashboardConfig();
   const model = dashboardModel();
@@ -68,8 +69,8 @@ export function buildElements(
     : undefined;
 
   // ── Group compound nodes (always-on) ─────────────────────────────────────
-  // Groups of tightly-coupled entities (api+cron, api+indexer, etc.) are
-  // rendered as a compound container so the causal relationship is obvious.
+  // Entities the model puts in one group (Entity.group) render inside a
+  // compound container, so that they belong together is obvious.
   // A group only appears when 2+ of its members are currently visible.
   const groupMembers = new Map<string, string[]>();
   for (const id of includedNodeIds) {
@@ -92,7 +93,7 @@ export function buildElements(
       data: {
         id: `${GROUP_FOCUS_PREFIX}${groupId}`,
         label: groupLabel(groupId),
-        type: 'service-group',
+        type: 'entity-group',
         color: 'transparent',
         shape: 'roundrectangle',
         domainBorderColor: domainColor(rep.domains),
@@ -101,14 +102,14 @@ export function buildElements(
     });
   }
 
-  // ── Repo compound nodes (opt-in toggle) ──────────────────────────────────
-  if (groupByRepo) {
+  // ── Secondary-group compound nodes (Entity.repo, opt-in toggle) ──────────
+  if (groupBySecondary) {
     const usedRepos = new Map<string, string>();
     for (const id of includedNodeIds) {
       const entity = index.byId.get(id);
       if (!entity?.repo) continue;
-      // Group membership wins the parent assignment below, so a repo whose
-      // only visible members are grouped would render as an empty box.
+      // Group membership wins the parent assignment below, so a secondary group
+      // whose only visible members are grouped would render as an empty box.
       if (entity.group && activeGroups.has(entity.group)) continue;
       usedRepos.set(entity.repo.id, entity.repo.label);
     }
@@ -116,9 +117,9 @@ export function buildElements(
       elements.push({
         group: 'nodes',
         data: {
-          id: `repo:${repoId}`,
+          id: `secondary:${repoId}`,
           label,
-          type: 'repository',
+          type: 'secondary-group',
           color: '#1e293b',
           // Every node must carry domainBorderColor: the base stylesheet maps
           // border-color from it and cytoscape warns when the key is absent.
@@ -155,7 +156,8 @@ export function buildElements(
       entity.group && activeGroups.has(entity.group)
         ? `${GROUP_FOCUS_PREFIX}${entity.group}`
         : null;
-    const repoParent = !svcParent && groupByRepo && entity.repo ? `repo:${entity.repo.id}` : null;
+    const repoParent =
+      !svcParent && groupBySecondary && entity.repo ? `secondary:${entity.repo.id}` : null;
     const parent = svcParent ?? repoParent ?? undefined;
     const borderColor = kind.external
       ? kind.external.borderColor
@@ -164,7 +166,7 @@ export function buildElements(
         : 'transparent';
     let label = entity.label;
     if (kind.canvas.wrapLabel) {
-      // Split "@scope/pkg-name" into two lines so neither truncates
+      // Split "first/second" into two lines so neither half truncates
       const slashIdx = label.indexOf('/');
       if (slashIdx !== -1) label = label.slice(0, slashIdx) + '\n' + label.slice(slashIdx + 1);
     }
@@ -185,7 +187,11 @@ export function buildElements(
         // a size weight, so domain stays on the border and this reads as the
         // halo. The value as a data key lets the per-value selectors match.
         ...(outlineValue !== undefined && outlineColor !== undefined
-          ? { tier: outlineValue, tierColor: outlineColor }
+          ? {
+              outline: outlineValue,
+              outlineColor,
+              outlineIndex: outlineFacet?.values.findIndex((v) => v.key === outlineValue) ?? -1
+            }
           : {}),
         shape: kind.canvas.shape,
         ...(kind.canvas.iconFromSubtype !== undefined
@@ -193,11 +199,11 @@ export function buildElements(
               iconUri: kind.canvas.iconFromSubtype && icon ? svgDataUri({ iconKey: icon.key }) : ''
             }
           : {}),
-        // 1/0 (not boolean) so the `node[deprecated = 1]` / `node[impacted = 1]`
+        // 1/0 (not boolean) so the `node[overlay = 1]` / `node[impacted = 1]`
         // selectors match — same convention as the `indirect`/`external` edge
         // flags below. Both sets are empty when the overlay is off, so this
         // never needs its own on/off branch here.
-        deprecated: deprecatedIds.has(entity.id) ? 1 : 0,
+        overlay: flaggedIds.has(entity.id) ? 1 : 0,
         impacted: impactedIds.has(entity.id) ? 1 : 0,
         ...(outside.has(entity.id) ? { note: outsideLinksNote(outside.get(entity.id) ?? 0) } : {}),
         ...(parent ? { parent } : {})
@@ -211,10 +217,15 @@ export function buildElements(
     ([, e]) => edgeShown(e) && includedNodeIds.has(e.from) && includedNodeIds.has(e.to)
   );
   const lines = lineFacet(config);
+  // Edge kinds and relations are selected in the stylesheet by position, not by
+  // key: a key is free text, and a quote in it would break a selector string.
+  const kindIndex = (key: string): number => config.edgeKinds.findIndex((k) => k.key === key);
+  const relationKeys = Object.keys(config.canvas.relationStyles ?? {});
+  const relationIndex = (relation: string): number => relationKeys.indexOf(relation);
   // What the line pattern and the label on an edge say, for a config that opts
   // in: the pattern of its line-facet value, the value's mark, and the count of
   // what it carries behind the kind's badge glyph. All absent for a config with
-  // none of these, so its edges carry exactly the data they always did.
+  // none of these, so its edges carry no such data.
   const dress = (
     edges: readonly Edge[]
   ): { line?: string; mark?: string; markColor?: string; badge?: string; color?: string } => {
@@ -276,7 +287,9 @@ export function buildElements(
           target: b,
           role: `${names} depend on each other`,
           kind: defaultKind,
+          kindIndex: kindIndex(defaultKind),
           relation: 'depends-on',
+          relationIndex: relationIndex('depends-on'),
           indirect: 0,
           external: 0,
           via: '',
@@ -332,7 +345,9 @@ export function buildElements(
         target: e.to,
         role: e.role,
         kind: e.kind ?? defaultKind,
+        kindIndex: kindIndex(e.kind ?? defaultKind),
         relation: e.relation ?? 'depends-on',
+        relationIndex: relationIndex(e.relation ?? 'depends-on'),
         // 1/0 (not boolean) so the `edge[indirect = 1]` selector matches —
         // cytoscape data selectors compare against the literal value.
         indirect: via.length > 0 ? 1 : 0,
@@ -399,25 +414,27 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
   // Outline halo — outline is a separate ring outside the border, so domain
   // (border) and the outline facet never collide. Every valued node carries the
   // outline colour; width is set per value below so the hottest values read as
-  // a thicker, brighter ring. Gated on [?tier] so compound containers
-  // (groups, repositories) without a value don't trigger a missing-key warning
+  // a thicker, brighter ring. Gated on [?outline] so compound containers
+  // (groups, secondary groups) without a value don't trigger a missing-key warning
   // or get an outline.
   const outlineFacet = config.canvas.outlineFacet
     ? (config.facets ?? []).find((f) => f.id === config.canvas.outlineFacet)
     : undefined;
   if (outlineFacet) {
     styles.push({
-      selector: 'node[?tier]',
+      selector: 'node[?outline]',
       style: {
-        'outline-color': 'data(tierColor)',
+        'outline-color': 'data(outlineColor)',
         'outline-opacity': 0.85,
         'outline-offset': 2
       }
     });
-    for (const v of outlineFacet.values) {
+    // Selected by the value's position, not its key: a key is free text, and a
+    // quote in it would break a cytoscape selector string.
+    for (const [i, v] of outlineFacet.values.entries()) {
       if (!v.outline) continue;
       styles.push({
-        selector: `node[tier = "${v.key}"]`,
+        selector: `node[outlineIndex = ${i}]`,
         style: {
           'outline-width': v.outline.width,
           ...(v.outline.opacity !== undefined ? { 'outline-opacity': v.outline.opacity } : {})
@@ -431,7 +448,7 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
   styles.push(
     {
       // Group: always-on compound container for tightly-coupled sets
-      selector: 'node[type = "service-group"]',
+      selector: 'node[type = "entity-group"]',
       style: {
         'background-opacity': 0.07,
         'background-color': 'data(domainBorderColor)',
@@ -447,7 +464,7 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
       }
     },
     {
-      selector: 'node[type = "repository"]',
+      selector: 'node[type = "secondary-group"]',
       style: {
         'background-opacity': 0.1,
         'border-width': 2,
@@ -481,10 +498,10 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
     }
   });
   const defaultKey = defaultEdgeKind().key;
-  for (const kind of config.edgeKinds) {
+  for (const [i, kind] of config.edgeKinds.entries()) {
     if (kind.key === defaultKey) continue;
     styles.push({
-      selector: `edge[kind = "${kind.key}"]`,
+      selector: `edge[kindIndex = ${i}]`,
       style: {
         'line-style': kind.visual.lineStyle,
         ...(kind.visual.dashPattern ? { 'line-dash-pattern': kind.visual.dashPattern } : {}),
@@ -497,12 +514,11 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
   styles.push(...(config.canvas.edgeStyles ?? []));
 
   styles.push({
-    // Indirect / data-plane edges (via): the consumer reads data the provider
-    // materialises into a shared datastore — it never calls it directly. An
-    // orthogonal axis to kind, so it recolours the line teal (the datastore
-    // channel) and bows it out with an explicit control point, so an indirect
-    // edge is unmistakable from the dark-blue direct edges whatever their kind
-    // line-style. Slightly bolder + more opaque than the base so the
+    // Indirect edges (via): the link routes through other entities rather than
+    // joining its ends directly. An axis orthogonal to kind, so it recolours the
+    // line (EDGE_VIA_COLOR) and bows it out with an explicit control point, so
+    // an indirect edge is unmistakable from direct edges whatever their kind's
+    // line style. Slightly bolder + more opaque than the base so the
     // recoloured line stays legible against the dark canvas.
     selector: 'edge[indirect = 1]',
     style: {
@@ -515,9 +531,9 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
       opacity: 0.6
     }
   });
-  for (const [relation, style] of Object.entries(config.canvas.relationStyles ?? {})) {
+  for (const [i, style] of Object.values(config.canvas.relationStyles ?? {}).entries()) {
     styles.push({
-      selector: `edge[relation = "${relation}"]`,
+      selector: `edge[relationIndex = ${i}]`,
       style: {
         'line-color': style.color,
         'target-arrow-color': style.color,
@@ -528,11 +544,11 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
   }
 
   // An estate where colour says what kind of link it is: placed after the
-  // indirect rule so a kind's colour wins over the datastore teal.
-  for (const kind of config.edgeKinds) {
+  // indirect rule so a kind's colour wins over the indirect colour.
+  for (const [i, kind] of config.edgeKinds.entries()) {
     if (kind.color === undefined) continue;
     styles.push({
-      selector: `edge[kind = "${kind.key}"]`,
+      selector: `edge[kindIndex = ${i}]`,
       style: { 'line-color': kind.color, 'target-arrow-color': kind.color }
     });
   }
@@ -669,7 +685,7 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
         // rather than blending with the outline/domain encoding. Both flags are
         // always 0 when the toggle is off (buildElements receives empty sets),
         // so this rule is inert until the user opts in.
-        selector: 'node[deprecated = 1]',
+        selector: 'node[overlay = 1]',
         style: {
           'background-color': '#3f3f46',
           'border-color': '#ef4444',
@@ -760,11 +776,11 @@ function layoutOpts(name: LayoutName): cytoscape.LayoutOptions {
   };
 }
 
-// After cose layout, snap service-group children into a tight horizontal row
+// After cose layout, snap entity-group children into a tight horizontal row
 // centred on their centroid. Cose spreads them based on external edge tension;
 // this pass snaps them back together inside their compound container.
-function tightenServiceGroups(cy: cytoscape.Core): void {
-  cy.nodes('[type = "service-group"]').forEach((group) => {
+function tightenEntityGroups(cy: cytoscape.Core): void {
+  cy.nodes('[type = "entity-group"]').forEach((group) => {
     const children = group.children();
     if (children.length < 2) return;
     const positions = children.map((n) => n.position());
@@ -809,11 +825,11 @@ export interface CanvasCallbacks {
 export interface RenderParams {
   nodeIds: ReadonlySet<string>;
   edgeShown: (e: Edge) => boolean;
-  groupByRepo: boolean;
+  groupBySecondary: boolean;
   layout: LayoutName;
   fullInit?: boolean;
-  // See ElementOptions — empty sets when "show deprecation effects" is off.
-  deprecatedIds: ReadonlySet<string>;
+  // See ElementOptions — empty sets when the overlay is off.
+  flaggedIds: ReadonlySet<string>;
   impactedIds: ReadonlySet<string>;
 }
 
@@ -955,12 +971,9 @@ export function createCanvas({
       const kind = String(evt.target.data('kind'));
       const via = String(evt.target.data('via') ?? '');
       const tip: unknown = evt.target.data('tip');
-      const parts = [role];
-      if (kind !== 'runtime') parts.push(kind);
-      if (via) parts.push(`via ${via}`);
-      // An estate's own sentence (config.canvas.edgeTooltip) replaces the parts.
+      // A site's own sentence (config.canvas.edgeTooltip) replaces the default.
       const caveat: unknown = evt.target.data('caveat');
-      const text = typeof tip === 'string' ? tip : parts.join(' · ');
+      const text = typeof tip === 'string' ? tip : edgeHoverText({ role, kind, via });
       tooltip.textContent =
         typeof caveat === 'string' ? `${text} · ${CAVEAT_MARK} ${caveat}` : text;
       tooltip.style.display = 'block';
@@ -976,7 +989,7 @@ export function createCanvas({
 
     instance.on('tap', 'node', (evt: cytoscape.EventObjectNode) => {
       const node = evt.target;
-      if (node.data('type') === 'repository') return;
+      if (node.data('type') === 'secondary-group') return;
       onNodeTap({
         id: String(node.data('id')),
         label: String(node.data('label')).replaceAll('\n', '/')
@@ -986,26 +999,26 @@ export function createCanvas({
       if (evt.target === instance) onBackgroundTap();
     });
 
-    if (layoutName === 'cose') tightenServiceGroups(instance);
+    if (layoutName === 'cose') tightenEntityGroups(instance);
     settle(instance);
   }
 
   return {
     // Render a computed view. `fullInit` recreates the instance (needed when
-    // the compound-node structure changes, i.e. the group-by-repo toggle).
+    // the compound-node structure changes, i.e. the group-by-secondary toggle).
     render({
       nodeIds,
       edgeShown,
-      groupByRepo,
+      groupBySecondary,
       layout,
       fullInit = false,
-      deprecatedIds,
+      flaggedIds,
       impactedIds
     }: RenderParams): void {
       const elements = buildElements(nodeIds, {
-        groupByRepo,
+        groupBySecondary,
         edgeShown,
-        deprecatedIds,
+        flaggedIds,
         impactedIds
       });
       if (!cy || fullInit) {
@@ -1015,13 +1028,13 @@ export function createCanvas({
       cy.elements().remove();
       cy.add(elements);
       cy.layout(layoutOpts(layout)).run();
-      if (layout === 'cose') tightenServiceGroups(cy);
+      if (layout === 'cose') tightenEntityGroups(cy);
       settle(cy);
     },
     relayout(layout: LayoutName): void {
       if (!cy) return;
       cy.layout(layoutOpts(layout)).run();
-      if (layout === 'cose') tightenServiceGroups(cy);
+      if (layout === 'cose') tightenEntityGroups(cy);
       settle(cy);
     },
     fit(padding = 40): void {

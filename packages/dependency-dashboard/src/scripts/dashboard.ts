@@ -4,7 +4,7 @@
 //   Launchpad  → route an intent (search, question card, domain tile)
 //   Scope rail → SCOPE  (what kinds of things/edges may render)
 //   Canvas     → FOCUS  (which entity the view is centred on)
-//   Inspect    → truth about the selection, from the full registry
+//   Inspect    → truth about the selection, from the full model
 //
 // Every view transition is pushed into browser history with a full state
 // snapshot, so Back/Forward walk the user's actual path — including back to
@@ -41,7 +41,7 @@ import { renderRail, restoreRailFocus } from './rail.ts';
 import { parseRoute, routeToHash } from './route.ts';
 import { createSearchBox } from './search.ts';
 import {
-  GUARDRAIL_LIMIT,
+  guardrailLimit,
   applyLens,
   computeView,
   defaultScope,
@@ -92,11 +92,11 @@ interface AppState {
   focusHistory: Crumb[];
   scope: Scope;
   hideIsolated: boolean;
-  groupByRepo: boolean;
-  // The config's canvas overlay ("show deprecation effects") — a view-option like
-  // hideIsolated/groupByRepo (styling of what's already rendered), not a scope row
+  groupBySecondary: boolean;
+  // The config's canvas overlay (config.overlay) — a view-option like
+  // hideIsolated/groupBySecondary (styling of what's already rendered), not a scope row
   // (it never hides/shows nodes). See overlaySets above.
-  showDeprecationEffects: boolean;
+  showOverlay: boolean;
   layout: LayoutName; // layout in effect now — single source of truth for buttons + render
   scopedLayout: LayoutName; // preference for scoped (unfocused) views, restored on clear-focus
   scopedRenderer: ScopedRenderer; // Table | Graph toggle for scoped views — tables by default
@@ -121,8 +121,8 @@ const state: AppState = {
   focusHistory: [],
   scope: defaultScope(),
   hideIsolated: true,
-  groupByRepo: false,
-  showDeprecationEffects: false,
+  groupBySecondary: false,
+  showOverlay: false,
   layout: dashboardConfig().view?.scopedLayout ?? 'cose',
   scopedLayout: dashboardConfig().view?.scopedLayout ?? 'cose',
   scopedRenderer: 'table',
@@ -159,8 +159,8 @@ const SnapshotSchema = z.object({
     edgeFacets: z.record(z.string(), BoolRecord).default({})
   }),
   hideIsolated: z.boolean(),
-  groupByRepo: z.boolean(),
-  showDeprecationEffects: z.boolean(),
+  groupBySecondary: z.boolean(),
+  showOverlay: z.boolean(),
   layout: z.enum(['dagre', 'cose']),
   scopedLayout: z.enum(['dagre', 'cose']),
   scopedRenderer: z.enum(['table', 'graph', 'flow']),
@@ -194,8 +194,8 @@ function snapshot(): z.infer<typeof SnapshotSchema> {
       )
     },
     hideIsolated: state.hideIsolated,
-    groupByRepo: state.groupByRepo,
-    showDeprecationEffects: state.showDeprecationEffects,
+    groupBySecondary: state.groupBySecondary,
+    showOverlay: state.showOverlay,
     layout: state.layout,
     scopedLayout: state.scopedLayout,
     scopedRenderer: state.scopedRenderer,
@@ -243,8 +243,8 @@ function restoreSnapshot(snap: z.infer<typeof SnapshotSchema>): void {
   }
   state.scope = scope;
   state.hideIsolated = snap.hideIsolated;
-  state.groupByRepo = snap.groupByRepo;
-  state.showDeprecationEffects = snap.showDeprecationEffects;
+  state.groupBySecondary = snap.groupBySecondary;
+  state.showOverlay = snap.showOverlay;
   state.layout = snap.layout;
   state.scopedLayout = snap.scopedLayout;
   // A snapshot saved under a config with the flow renderer must not select it here.
@@ -264,8 +264,8 @@ function restoreSnapshot(snap: z.infer<typeof SnapshotSchema>): void {
 // every view carries so a pasted link reproduces the sender's exact rail state
 // and renderer — lives in route.ts; this only maps app state onto it.
 function currentRoute(): Route {
-  const { scope, hideIsolated, groupByRepo, showDeprecationEffects } = state;
-  const options = { layout: state.layout, hideIsolated, groupByRepo, showDeprecationEffects };
+  const { scope, hideIsolated, groupBySecondary, showOverlay } = state;
+  const options = { layout: state.layout, hideIsolated, groupBySecondary, showOverlay };
   // Keep the unresolved id in the URL so a refresh or Back re-shows the
   // not-found state — rewriting to '#/' here is exactly what made the bad
   // link look like a silent redirect home.
@@ -386,15 +386,15 @@ const els = {
   btnCose: mustGet({ id: 'btn-cose', is: HTMLButtonElement }),
   btnFit: mustGet({ id: 'btn-fit', is: HTMLButtonElement }),
   hideIsolated: mustGet({ id: 'hide-isolated', is: HTMLInputElement }),
-  // Absent when no entity has a repository to group by.
-  groupByRepo: optionalGet({ id: 'group-by-repo', is: HTMLInputElement }),
+  // Absent when no entity has a secondary group (Entity.repo) to box by.
+  groupBySecondary: optionalGet({ id: 'group-by-secondary', is: HTMLInputElement }),
   // Absent when the config defines no overlay.
-  showDeprecationEffects: optionalGet({ id: 'show-deprecation-effects', is: HTMLInputElement }),
+  showOverlay: optionalGet({ id: 'show-overlay', is: HTMLInputElement }),
   btnRenderAnyway: mustGet({ id: 'btn-render-anyway', is: HTMLButtonElement }),
   btnGuardrailSearch: mustGet({ id: 'btn-guardrail-search', is: HTMLButtonElement }),
   // Absent when the config defines no legend.
-  tierLegendBtn: optionalGet({ id: 'tier-legend-btn', is: HTMLButtonElement }),
-  tierLegendPopover: optionalGet({ id: 'tier-legend-popover', is: HTMLElement }),
+  legendBtn: optionalGet({ id: 'legend-btn', is: HTMLButtonElement }),
+  legendPopover: optionalGet({ id: 'legend-popover', is: HTMLElement }),
   // Absent when the config defines no notes.
   notesBtn: optionalGet({ id: 'data-notes-btn', is: HTMLButtonElement }),
   notesPopover: optionalGet({ id: 'data-notes-popover', is: HTMLElement })
@@ -421,7 +421,7 @@ const canvas = createCanvas({
 // The "show" affordance shared by the inspect panel's section notices and the
 // focus banner's hidden-neighbors badge: enable exactly the rail rows
 // responsible for hiding each item (type row, domain rows, edge kind), so the
-// canvas reconciles with full-registry truth instead of just dismissing the
+// canvas reconciles with full-model truth instead of just dismissing the
 // mismatch.
 function revealHidden(hidden: HiddenConnection[]): void {
   for (const { id, kind } of hidden) {
@@ -470,7 +470,7 @@ const inspector = createInspector({
 // ── Table renderers ──────────────────────────────────────────────────────────
 // The scoped table is the canvas's sibling: same computed view, inventory
 // rendering. The blast leaderboard is its launchpad variant, ranking the
-// whole registry by transitive runtime dependents.
+// whole model by transitive dependents.
 
 const tableView = createTableView({
   container: els.tableView,
@@ -529,10 +529,9 @@ function showBlastLeaderboard(): void {
     const blastTable = createTableView({
       container: els.blastTable,
       variant: 'blast',
-      // The config's leaderboard sort leads, blast breaks ties (see compareRows):
-      // this is the fix for the documented anti-correlation — a top-tier entity
-      // with blast-0 leads the board instead of being buried beneath high-blast
-      // shared libraries.
+      // The config's leaderboard sort leads, blast breaks ties (see compareRows),
+      // so an entity the config ranks high leads the board even with no
+      // dependents, instead of being buried beneath widely used ones.
       defaultSort: dashboardConfig().launchpad.leaderboard?.sort ?? { key: 'blast', dir: 'desc' },
       onFocusEntity: ({ id, label }) => {
         // Same transition as picking the entity in the primed hero search.
@@ -543,8 +542,8 @@ function showBlastLeaderboard(): void {
       }
     });
     // Include every entity that has blast radius OR a leaderboard facet value:
-    // the facet rescues the high-criticality, low-blast entities that a
-    // pure-blast filter would drop entirely.
+    // the facet admits entities the config marks as important even when nothing
+    // depends on them, which a pure-blast filter would drop entirely.
     const board = dashboardConfig().launchpad.leaderboard;
     const onBoard = new Set(
       dashboardModel()
@@ -561,9 +560,9 @@ function showBlastLeaderboard(): void {
   els.blastLeaderboard.hidden = false;
 }
 
-// Tracks whether the last canvas render used group-by-repo — flipping it
+// Tracks whether the last canvas render boxed entities by secondary group — flipping it
 // changes the compound-node structure, which needs a full re-init.
-let lastRenderedGroupByRepo: boolean | null = null;
+let lastRenderedGroupBySecondary: boolean | null = null;
 
 // ── Transitions ──────────────────────────────────────────────────────────────
 
@@ -651,8 +650,8 @@ function enterScopedView({
   // value of the facet, exactly as `domain` turns on only one domain. Composes
   // with the single-domain path — never both at once from the launchpad.
   facetValue?: { facet: string; value: string } | null;
-  // Initial table ordering for this entry point (e.g. Ops groups infra by
-  // resource type via the Category column). Defaults to name ascending.
+  // Initial table ordering for this entry point (a lens may sort by Category,
+  // say). Defaults to name ascending.
   tableSort?: TableSort;
 }): void {
   // The user took a different route than the primed-search card suggested —
@@ -853,8 +852,8 @@ function syncViewOptions(): void {
   els.btnCose.classList.toggle('active', state.layout === 'cose');
   els.btnCose.setAttribute('aria-pressed', String(state.layout === 'cose'));
   els.hideIsolated.checked = state.hideIsolated;
-  if (els.groupByRepo) els.groupByRepo.checked = state.groupByRepo;
-  if (els.showDeprecationEffects) els.showDeprecationEffects.checked = state.showDeprecationEffects;
+  if (els.groupBySecondary) els.groupBySecondary.checked = state.groupBySecondary;
+  if (els.showOverlay) els.showOverlay.checked = state.showOverlay;
 }
 
 // Whether the current view renders as the inventory table (scoped views with
@@ -881,7 +880,7 @@ function syncRendererToggle(): void {
     els.btnViewFlow.setAttribute('aria-pressed', String(scoped && flow && !covered));
   }
   // The View popover holds canvas-only controls (layout, fit, hide-isolated,
-  // group-by-repo) — meaningless over a table or the flow lanes, so it hides
+  // group-by-secondary) — meaningless over a table or the flow lanes, so it hides
   // with them.
   els.viewOptions.hidden = table || flow;
   if (table || flow) setMenuOpen(false);
@@ -1042,7 +1041,7 @@ function render(): void {
   restoreRailFocus({ container: els.rail, focusKey });
 
   // Renderer surface: table (inventory, never guarded) or canvas (topology,
-  // guarded above GUARDRAIL_LIMIT) / empty state.
+  // guarded above guardrailLimit()) / empty state.
   const view = computeView({
     focusId: state.focusId,
     scope: state.scope,
@@ -1051,7 +1050,11 @@ function render(): void {
   // The flow renderer draws its own emptiness and is never guarded: it is fixed
   // lanes or a table, not a canvas that drowns in nodes.
   const tooMany =
-    !table && !flow && !state.focusId && !state.renderAnyway && view.nodeIds.size > GUARDRAIL_LIMIT;
+    !table &&
+    !flow &&
+    !state.focusId &&
+    !state.renderAnyway &&
+    view.nodeIds.size > guardrailLimit();
   const empty = !flow && view.nodeIds.size === 0;
 
   els.guardrail.hidden = !tooMany;
@@ -1080,20 +1083,22 @@ function render(): void {
     canvas.render({
       nodeIds: view.nodeIds,
       edgeShown: view.edgeShown,
-      groupByRepo: state.groupByRepo,
+      groupBySecondary: state.groupBySecondary,
       layout: state.layout,
-      fullInit: lastRenderedGroupByRepo !== null && lastRenderedGroupByRepo !== state.groupByRepo,
-      deprecatedIds: state.showDeprecationEffects ? overlaySets().seeds : NO_IDS,
-      impactedIds: state.showDeprecationEffects ? overlaySets().impacted : NO_IDS
+      fullInit:
+        lastRenderedGroupBySecondary !== null &&
+        lastRenderedGroupBySecondary !== state.groupBySecondary,
+      flaggedIds: state.showOverlay ? overlaySets().seeds : NO_IDS,
+      impactedIds: state.showOverlay ? overlaySets().impacted : NO_IDS
     });
-    lastRenderedGroupByRepo = state.groupByRepo;
+    lastRenderedGroupBySecondary = state.groupBySecondary;
     if (inspectVisibleBefore !== (state.inspectOpen && state.focusId !== null)) {
       canvas.resizeAndFit();
     }
   }
 
   // Inspect panel — only on selection; absent otherwise. The hidden-by-scope
-  // reconciliation notice compares the panel's full-registry lists against
+  // reconciliation notice compares the panel's full-model lists against
   // the same computed view the canvas just drew.
   const shouldInspect = state.focusId !== null && state.inspectOpen;
   let inspectShown = false;
@@ -1183,8 +1188,8 @@ function applyRoute(route: Route): void {
   }
   state.scope = route.scope;
   state.hideIsolated = route.options.hideIsolated;
-  state.groupByRepo = route.options.groupByRepo;
-  state.showDeprecationEffects = route.options.showDeprecationEffects;
+  state.groupBySecondary = route.options.groupBySecondary;
+  state.showOverlay = route.options.showOverlay;
   if (route.kind === 'entity') {
     const label = focusTargetLabel(route.id);
     if (label !== null) {
@@ -1219,7 +1224,7 @@ function primeHeroSearch(lens: string): void {
   if (searchHint !== undefined) els.heroSearchHint.textContent = searchHint;
   els.heroSearchHint.hidden = false;
   // "What breaks if X breaks?" also answers itself in aggregate: the
-  // blast-radius leaderboard ranks every entity by transitive runtime
+  // blast-radius leaderboard ranks every entity by transitive
   // dependents, so the user can pick the X they didn't know to search for.
   showBlastLeaderboard();
   heroSearchBox.focus();
@@ -1249,9 +1254,9 @@ initLaunchpad({
   actions: {
     onPrimeSearch: primeHeroSearch,
     onLensView: (lens) => {
-      // A lens may name the table ordering it arrives with (e.g. an ops lens
-      // sorts by Category so the infrastructure surface arrives grouped by
-      // resource kind).
+      // A lens may name the table ordering it arrives with (config
+      // lenses[].tableSort), so its view arrives already grouped the way the
+      // lens means it.
       const tableSort: TableSort | undefined = dashboardConfig().lenses[lens]?.tableSort;
       enterScopedView({ lens, ...(tableSort ? { tableSort } : {}) });
     },
@@ -1300,7 +1305,7 @@ els.btnViewFlow?.addEventListener('click', () => {
   setScopedRenderer('flow');
 });
 
-// View-options popover (layout, fit, hide-isolated, group-by-repo)
+// View-options popover (layout, fit, hide-isolated, group-by-secondary)
 function setMenuOpen(open: boolean): void {
   els.viewOptionsMenu.hidden = !open;
   els.viewOptionsBtn.setAttribute('aria-expanded', String(open));
@@ -1322,8 +1327,8 @@ document.addEventListener('keydown', (evt) => {
 // view-options menu above which is graph-only. Content is fixed (from the
 // config, not app state) so it's filled once rather than on every render() call.
 // Absent entirely when the config defines no legend.
-const legendBtn = els.tierLegendBtn;
-const legendPopover = els.tierLegendPopover;
+const legendBtn = els.legendBtn;
+const legendPopover = els.legendPopover;
 const legend = dashboardConfig().legend;
 if (legendBtn && legendPopover && legend) {
   legendPopover.innerHTML = legend.contentHTML;
@@ -1391,13 +1396,13 @@ els.hideIsolated.addEventListener('change', () => {
   replaceHistory();
   render();
 });
-els.groupByRepo?.addEventListener('change', () => {
-  state.groupByRepo = els.groupByRepo?.checked ?? false;
+els.groupBySecondary?.addEventListener('change', () => {
+  state.groupBySecondary = els.groupBySecondary?.checked ?? false;
   replaceHistory();
   render();
 });
-els.showDeprecationEffects?.addEventListener('change', () => {
-  state.showDeprecationEffects = els.showDeprecationEffects?.checked ?? false;
+els.showOverlay?.addEventListener('change', () => {
+  state.showOverlay = els.showOverlay?.checked ?? false;
   replaceHistory();
   render();
 });

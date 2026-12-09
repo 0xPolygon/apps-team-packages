@@ -108,13 +108,14 @@ function glyphSVG({
   y: number;
 }): string {
   if (glyph === 'diamond') {
-    return `<path d="M${x} ${y - 5}l5 5-5 5-5-5z" fill="${color}"/>`;
+    return `<path d="M${x} ${y - 5}l5 5-5 5-5-5z" fill="${escapeHtml(color)}"/>`;
   }
   if (glyph === 'square') {
-    return `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" rx="1.5" fill="${color}"/>`;
+    return `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" rx="1.5" fill="${escapeHtml(color)}"/>`;
   }
-  if (glyph === 'arrow') return `<path d="M${x - 4} ${y - 5}l8 5-8 5z" fill="${color}"/>`;
-  return `<circle cx="${x}" cy="${y}" r="4.5" fill="${color}"/>`;
+  if (glyph === 'arrow')
+    return `<path d="M${x - 4} ${y - 5}l8 5-8 5z" fill="${escapeHtml(color)}"/>`;
+  return `<circle cx="${x}" cy="${y}" r="4.5" fill="${escapeHtml(color)}"/>`;
 }
 
 // A line with its arrowhead and, when its look has one, the mark at its middle.
@@ -140,9 +141,9 @@ function lineSVG({
   // The path stops short of the box so the arrowhead's tip, not its base, touches it.
   const d = linePath({ x1, y1, x2: x2 - 7, y2 });
   const mark = look.mark
-    ? `<g class="flow-mark"><circle cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" r="6.5" stroke="${look.mark.color}"/><text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 + 3.5}" fill="${look.mark.color}">${escapeHtml(look.mark.text)}</text></g>`
+    ? `<g class="flow-mark"><circle cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" r="6.5" stroke="${escapeHtml(look.mark.color)}"/><text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 + 3.5}" fill="${escapeHtml(look.mark.color)}">${escapeHtml(look.mark.text)}</text></g>`
     : '';
-  return `<g class="flow-line flow-line--${look.pattern}" ${attrs} style="--c:${color}">
+  return `<g class="flow-line flow-line--${escapeHtml(look.pattern)}" ${attrs} style="--c:${escapeHtml(color)}">
     <title>${escapeHtml(title)}</title>
     <path class="flow-line-hit" d="${d}"/>
     <path class="flow-line-path" d="${d}"/>
@@ -224,7 +225,7 @@ function lanesSVG({
   for (const heading of layout.headings) {
     const group = content.groupOf({ block: heading.block, key: heading.key });
     if (!group) continue;
-    const text = `<text class="flow-heading" x="${heading.x}" y="${heading.y + 15}" fill="${group.color}">${escapeHtml(fit({ text: group.heading, width: layout.rows[0]?.w ?? 300 }))}</text>`;
+    const text = `<text class="flow-heading" x="${heading.x}" y="${heading.y + 15}" fill="${escapeHtml(group.color)}">${escapeHtml(fit({ text: group.heading, width: layout.rows[0]?.w ?? 300 }))}</text>`;
     parts.push(
       group.channelId
         ? `<g class="flow-click" data-entity-id="${escapeHtml(group.channelId)}" tabindex="0" role="button"><title>${escapeHtml(group.heading)}</title>${text}</g>`
@@ -283,14 +284,14 @@ function lanesSVG({
     const entity = byId.get(node.id);
     const kind = entity ? kindConfig(entity.kind) : undefined;
     const color = entity ? entityFill(entity) : '#64748b';
-    // A kind the estate does not own, or one it draws dimmed, gets the dashed
-    // outline, so "not a first-class service" reads the same here as on the canvas.
+    // A kind the site does not own, or one it draws dimmed, gets the dashed
+    // outline, so "not a first-class entity" reads the same here as on the canvas.
     const dashed = kind?.external !== undefined || kind?.glyph.dim === true;
     const label = entity?.label ?? node.id;
     const twin = node.twin
       ? `<g class="flow-twin"><circle cx="${node.x + node.w - 15}" cy="${node.y + node.h / 2}" r="7.5"/><text x="${node.x + node.w - 15}" y="${node.y + node.h / 2 + 3.5}">↻</text></g>`
       : '';
-    parts.push(`<g class="flow-node flow-click${dashed ? ' flow-node--dashed' : ''}" data-actor="${escapeHtml(node.id)}" data-entity-id="${escapeHtml(node.id)}" tabindex="0" role="button" style="--c:${color}">
+    parts.push(`<g class="flow-node flow-click${dashed ? ' flow-node--dashed' : ''}" data-actor="${escapeHtml(node.id)}" data-entity-id="${escapeHtml(node.id)}" tabindex="0" role="button" style="--c:${escapeHtml(color)}">
       <title>${escapeHtml([label, kind?.typeLabel ?? '', node.twin ? 'also on the other side' : ''].filter((s) => s !== '').join(' · '))}</title>
       <rect x="${node.x}" y="${node.y}" width="${node.w}" height="${node.h}" rx="${node.h / 2}"/>
       ${nodeNameSVG({ label, x: node.x + 13, mid: node.y + node.h / 2, width: node.w - (node.twin ? 46 : 24) })}
@@ -335,7 +336,7 @@ function lanesSVG({
 }
 
 // An actor's name in its lane box: on one line where it fits, otherwise on two
-// smaller ones, so two services with a long shared prefix can still be told apart.
+// smaller ones, so two names with a long shared prefix can still be told apart.
 const NODE_SMALL_CHAR_W = 5.6;
 function nodeNameSVG({
   label,
@@ -372,17 +373,23 @@ function lookup<T extends { key: string }>(blocks: T[][]) {
 
 // ── Matrix ───────────────────────────────────────────────────────────────────
 
+// The config's matrix letters (flow.labels.cellLetters), P and C by default.
+function cellLetters(): { emit: string; receive: string } {
+  return dashboardConfig().flow?.labels.cellLetters ?? { emit: 'P', receive: 'C' };
+}
+
 function cellHTML({ emit, receive }: { emit?: Edge; receive?: Edge }): string {
   const edges = [emit, receive].flatMap((e) => (e ? [e] : []));
   if (edges.length === 0) return '';
   const look = lookOf(edges);
-  const letters = `${emit ? 'P' : ''}${receive ? 'C' : ''}`;
+  const { emit: emitLetter, receive: receiveLetter } = cellLetters();
+  const letters = escapeHtml(`${emit ? emitLetter : ''}${receive ? receiveLetter : ''}`);
   const type = emit && receive ? 'both' : emit ? 'emit' : 'receive';
   const mark = look.mark
-    ? `<span class="fm-mark" style="color:${look.mark.color}">${escapeHtml(look.mark.text)}</span>`
+    ? `<span class="fm-mark" style="color:${escapeHtml(look.mark.color)}">${escapeHtml(look.mark.text)}</span>`
     : '';
   const title = [emit?.role, receive?.role, look.label].filter((s) => s).join(' · ');
-  return `<span class="fm-cell fm-cell--${type} fm-cell--${look.pattern}" title="${escapeHtml(title)}">${letters}${mark}</span>`;
+  return `<span class="fm-cell fm-cell--${type} fm-cell--${escapeHtml(look.pattern)}" title="${escapeHtml(title)}">${letters}${mark}</span>`;
 }
 
 function matrixHTML({ matrix }: { matrix: Matrix }): string {
@@ -410,7 +417,7 @@ function matrixHTML({ matrix }: { matrix: Matrix }): string {
       const groupRow = `<tr class="fm-group"><td colspan="${span}"><div class="fm-group-in">
           <button type="button" class="fm-toggle" data-toggle-channel="${escapeHtml(group.channel)}" aria-expanded="${group.open}" title="${group.open ? 'Collapse' : 'Expand'}">${group.open ? '▾' : '▸'}</button>
           ${open}
-          <span class="fm-group-summary">${escapeHtml(flow.labels.channel)} · ${group.emitters} emit, ${group.receivers} receive · ${group.rows.length} ${escapeHtml(flow.labels.message)}${group.rows.length === 1 ? '' : 's'}</span>
+          <span class="fm-group-meta">${escapeHtml(flow.labels.channel)} · ${group.emitters} emit, ${group.receivers} receive · ${group.rows.length} ${escapeHtml(flow.labels.message)}${group.rows.length === 1 ? '' : 's'}</span>
         </div></td></tr>`;
       if (!group.open) return groupRow;
       const rows = group.rows
@@ -419,7 +426,7 @@ function matrixHTML({ matrix }: { matrix: Matrix }): string {
             .map((col) => `<td class="fm-c">${cellHTML(row.cells.get(col.actor) ?? {})}</td>`)
             .join('');
           const flag = row.flag ? ` <span class="fm-flag">⚑ ${escapeHtml(row.flag)}</span>` : '';
-          return `<tr class="fm-row${row.flag ? ' fm-row--flag' : ''}" style="--c:${row.color}">
+          return `<tr class="fm-row${row.flag ? ' fm-row--flag' : ''}" style="--c:${escapeHtml(row.color)}">
             <th scope="row"><button type="button" class="fm-msg" data-entity-id="${escapeHtml(row.message)}" title="${escapeHtml(byId.get(row.message)?.summary ?? row.label)}">${escapeHtml(row.label)}</button>${flag}</th>
             <td class="fm-sum">${row.emitters} → ${row.receivers}</td>
             ${cells}
@@ -449,7 +456,7 @@ function legendHTML({ matrix, direct }: { matrix: boolean; direct: boolean }): s
   for (const [key, style] of Object.entries(flow.messageStyles ?? {})) {
     items.push(
       matrix
-        ? `<span style="--c:${style.color}"><span class="fm-cell fm-cell--emit fm-cell--solid">P</span>${escapeHtml(style.emitVerb)} <span class="fm-cell fm-cell--receive fm-cell--solid">C</span>${escapeHtml(style.receiveVerb)} (${escapeHtml(key)})</span>`
+        ? `<span style="--c:${escapeHtml(style.color)}"><span class="fm-cell fm-cell--emit fm-cell--solid">${escapeHtml(cellLetters().emit)}</span>${escapeHtml(style.emitVerb)} <span class="fm-cell fm-cell--receive fm-cell--solid">${escapeHtml(cellLetters().receive)}</span>${escapeHtml(style.receiveVerb)} (${escapeHtml(key)})</span>`
         : `<span><svg width="12" height="12" viewBox="-6 -6 12 12">${glyphSVG({ glyph: style.glyph, color: style.color, x: 0, y: 0 })}</svg>${escapeHtml(key)}</span>`
     );
   }
@@ -464,12 +471,12 @@ function legendHTML({ matrix, direct }: { matrix: boolean; direct: boolean }): s
   for (const value of lineFacet(config)?.values ?? []) {
     if (!value.line) continue;
     const mark = value.line.mark
-      ? `<span class="flow-legend-mark" style="color:${value.line.mark.color};border-color:${value.line.mark.color}">${escapeHtml(value.line.mark.text)}</span>`
+      ? `<span class="flow-legend-mark" style="color:${escapeHtml(value.line.mark.color)};border-color:${escapeHtml(value.line.mark.color)}">${escapeHtml(value.line.mark.text)}</span>`
       : '';
     items.push(
       matrix
-        ? `<span style="--c:#94a3b8"><span class="fm-cell fm-cell--receive fm-cell--${value.line.pattern}">C${value.line.mark ? `<span class="fm-mark" style="color:${value.line.mark.color}">${escapeHtml(value.line.mark.text)}</span>` : ''}</span>${escapeHtml(value.label)}</span>`
-        : `<span><span class="flow-legend-line flow-legend-line--${value.line.pattern}"></span>${mark}${escapeHtml(value.label)}</span>`
+        ? `<span style="--c:#94a3b8"><span class="fm-cell fm-cell--receive fm-cell--${escapeHtml(value.line.pattern)}">C${value.line.mark ? `<span class="fm-mark" style="color:${escapeHtml(value.line.mark.color)}">${escapeHtml(value.line.mark.text)}</span>` : ''}</span>${escapeHtml(value.label)}</span>`
+        : `<span><span class="flow-legend-line flow-legend-line--${escapeHtml(value.line.pattern)}"></span>${mark}${escapeHtml(value.label)}</span>`
     );
   }
   if (!matrix)
@@ -554,7 +561,7 @@ export function createFlowView({
   });
 
   // Hovering an actor or a row lights its lines and, for an actor drawn on both
-  // sides, its other copy, so the two halves read as one service.
+  // sides, its other copy, so the two halves read as one entity.
   const setHot = ({ attr, value }: { attr: string; value: string | null }): void => {
     container.querySelectorAll('.is-hot').forEach((el) => {
       el.classList.remove('is-hot');

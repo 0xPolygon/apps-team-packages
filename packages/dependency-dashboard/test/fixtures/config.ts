@@ -40,8 +40,8 @@ function edgeKind(key: string): EdgeKind {
 
 const EDGE_KIND_KEYS = ['calls', 'needs', 'emits', 'receives', 'stores', 'unused'];
 
-// The estate with none of the optional features: the shape every dashboard had
-// before them, so each test can add exactly the feature it is about.
+// The estate with none of the optional features, so each test can add exactly
+// the feature it is about.
 export const plainConfig: DashboardConfig = {
   branding: {
     documentTitle: 'Workers',

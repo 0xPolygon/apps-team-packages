@@ -724,7 +724,7 @@ export function buildMatrix({
       rows
     };
   });
-  // Hubs first, so the channels most services share lead the page.
+  // Hubs first, so the channels most actors share lead the page.
   groups.sort((a, b) => b.actors - a.actors || a.label.localeCompare(b.label));
 
   // Columns: every actor with a cell in an open group, emitters first so the

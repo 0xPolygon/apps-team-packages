@@ -7,8 +7,8 @@
 // state — clicking one visibly checks/unchecks rows, nothing more.
 //
 // Every section beyond the type rows (facets, flags, domains) renders only when
-// the config defines it, so an estate without criticality or deprecation gets a
-// rail without those sections.
+// the config defines it, so a config without facets or flags gets a rail
+// without those sections.
 
 import type {
   EdgeFacetConfig,
@@ -38,7 +38,7 @@ import {
   groupLabel,
   kindOfEntity
 } from './data.ts';
-import { escapeHtml } from './dom.ts';
+import { cssAttrValue, escapeHtml } from './dom.ts';
 import {
   activeLens,
   domainCounts,
@@ -101,8 +101,8 @@ function entityButton({ id, label, glyph }: { id: string; label: string; glyph: 
 }
 
 // Browse lists honour the active domain selection (via the same eligibility
-// the counts use) so "browse Services" under a domain restriction lists
-// that domain's services, not the whole estate. The note row is the escape hatch.
+// the counts use) so browsing a section under a domain restriction lists
+// that domain's entities, not the whole model. The note row is the escape hatch.
 function browseListHTML({
   section,
   eligible,
@@ -129,7 +129,7 @@ function browseListHTML({
         entityButton({
           id: `${GROUP_FOCUS_PREFIX}${groupId}`,
           label: groupLabel(groupId),
-          glyph: `<span class="glyph glyph-group" style="border-color:${color}"></span>`
+          glyph: `<span class="glyph glyph-group" style="border-color:${escapeHtml(color)}"></span>`
         })
       );
     }
@@ -151,7 +151,7 @@ function browseListHTML({
   }
   const note = domainFiltered
     ? `<div class="rail-browse-note">Filtered to selected domains
-        <button type="button" class="rail-show-all" data-focus-key="show-all-${section.key}">show all</button>
+        <button type="button" class="rail-show-all" data-focus-key="show-all-${escapeHtml(section.key)}">show all</button>
       </div>`
     : '';
   return `${note}<ul class="rail-entity-list">${items.join('')}</ul>`;
@@ -187,10 +187,10 @@ function facetSectionHTML({
       const n = counts[v.key] ?? 0;
       return `
         <label class="rail-row">
-          <input type="checkbox" data-${rail.attr}="${safeKey}" data-focus-key="${rail.attr}-${safeKey}" ${scope.facets[facet.id]?.[v.key] ? 'checked' : ''} aria-label="${safeLabel}" />
-          <span class="rail-glyphs"><span class="glyph glyph-swatch ${rail.swatchClass}" style="background:${v.color}"></span></span>
+          <input type="checkbox" data-${escapeHtml(rail.attr)}="${safeKey}" data-focus-key="${escapeHtml(rail.attr)}-${safeKey}" ${scope.facets[facet.id]?.[v.key] ? 'checked' : ''} aria-label="${safeLabel}" />
+          <span class="rail-glyphs"><span class="glyph glyph-swatch ${escapeHtml(rail.swatchClass)}" style="background:${escapeHtml(v.color)}"></span></span>
           <span class="rail-row-label"${titleAttr}>${rowText}</span>
-          <span class="rail-count" title="${n} ${subject} ${rail.countNoun} eligible under current scope">${n}</span>
+          <span class="rail-count" title="${n} ${subject} ${escapeHtml(rail.countNoun)} eligible under current scope">${n}</span>
         </label>`;
     })
     .join('');
@@ -219,8 +219,8 @@ function flagsSectionHTML({
       const n = counts[r.key] ?? 0;
       return `
         <label class="rail-row">
-          <input type="checkbox" data-${flags.attr}="${escapeHtml(r.key)}" data-focus-key="${flags.attr}-${escapeHtml(r.key)}" ${scope.flags[r.key] ? 'checked' : ''} aria-label="${escapeHtml(r.label)}" />
-          <span class="rail-glyphs"><span class="glyph glyph-swatch" style="background:${r.color}"></span></span>
+          <input type="checkbox" data-${escapeHtml(flags.attr)}="${escapeHtml(r.key)}" data-focus-key="${escapeHtml(flags.attr)}-${escapeHtml(r.key)}" ${scope.flags[r.key] ? 'checked' : ''} aria-label="${escapeHtml(r.label)}" />
+          <span class="rail-glyphs"><span class="glyph glyph-swatch" style="background:${escapeHtml(r.color)}"></span></span>
           <span class="rail-row-label">${escapeHtml(r.label)}</span>
           <span class="rail-count" title="${n} ${escapeHtml(r.label.toLowerCase())} entities eligible under current scope">${n}</span>
         </label>`;
@@ -258,9 +258,9 @@ function edgeFacetSectionHTML({
       const n = counts[v.key] ?? 0;
       return `
         <label class="rail-row"${v.title ? ` title="${escapeHtml(v.title)}"` : ''}>
-          <input type="checkbox" data-${rail.attr}="${key}" data-focus-key="${rail.attr}-${key}" ${scope.edgeFacets[facet.id]?.[v.key] ? 'checked' : ''} aria-label="${escapeHtml(v.label)}" />
-          <span class="rail-row-label"><span class="conn-badge conn-badge-${cls} conn-badge-${cls}-${key}">${escapeHtml(v.label)}</span></span>
-          <span class="rail-count rail-count-total" title="${n} links in the whole registry carry this value">Σ ${n}</span>
+          <input type="checkbox" data-${escapeHtml(rail.attr)}="${key}" data-focus-key="${escapeHtml(rail.attr)}-${key}" ${scope.edgeFacets[facet.id]?.[v.key] ? 'checked' : ''} aria-label="${escapeHtml(v.label)}" />
+          <span class="rail-row-label"><span class="conn-badge conn-badge-${escapeHtml(cls)} conn-badge-${escapeHtml(cls)}-${key}">${escapeHtml(v.label)}</span></span>
+          <span class="rail-count rail-count-total" title="${n} links in the whole model carry this value">Σ ${n}</span>
         </label>`;
     })
     .join('');
@@ -357,7 +357,7 @@ export function renderRail({
       const def = config.lenses[key];
       if (!def) return '';
       const active = lens === key;
-      return `<button type="button" class="lens-btn${active ? ' is-active' : ''}" data-lens="${key}" data-focus-key="lens-${key}" aria-pressed="${active}" title="${def.description}">${def.label}</button>`;
+      return `<button type="button" class="lens-btn${active ? ' is-active' : ''}" data-lens="${escapeHtml(key)}" data-focus-key="lens-${escapeHtml(key)}" aria-pressed="${active}" title="${escapeHtml(def.description)}">${escapeHtml(def.label)}</button>`;
     })
     .join('');
 
@@ -370,7 +370,7 @@ export function renderRail({
         .map(
           (r) => `
         <label class="rail-row">
-          <input type="checkbox" data-row="${r.key}" data-focus-key="row-${r.key}" ${state.scope.types[r.key] ? 'checked' : ''} />
+          <input type="checkbox" data-row="${escapeHtml(r.key)}" data-focus-key="row-${escapeHtml(r.key)}" ${state.scope.types[r.key] ? 'checked' : ''} />
           <span class="rail-glyphs">${r.glyph}</span>
           <span class="rail-row-label">${escapeHtml(r.label)}</span>
           <span class="rail-count" title="${counts[r.key]} entities eligible under current domain selection">${counts[r.key]}</span>
@@ -379,13 +379,13 @@ export function renderRail({
         .join('');
       return `
       <section class="rail-section">
-        <button type="button" class="rail-sec-head" data-section="${key}" data-focus-key="sec-${key}" aria-expanded="${open}" aria-controls="rail-list-${key}">
+        <button type="button" class="rail-sec-head" data-section="${escapeHtml(key)}" data-focus-key="sec-${escapeHtml(key)}" aria-expanded="${open}" aria-controls="rail-list-${escapeHtml(key)}">
           <span class="rail-sec-title">${escapeHtml(title)}</span>
           <span class="rail-sec-hint">${open ? 'collapse' : 'browse'}</span>
           <span class="rail-sec-chevron" aria-hidden="true">${open ? '▾' : '▸'}</span>
         </button>
         ${rows}
-        <div class="rail-browse" id="rail-list-${key}" ${open ? '' : 'hidden'}>
+        <div class="rail-browse" id="rail-list-${escapeHtml(key)}" ${open ? '' : 'hidden'}>
           ${open ? browseListHTML({ section, eligible: browseEligible, domainFiltered }) : ''}
         </div>
       </section>`;
@@ -412,7 +412,7 @@ export function renderRail({
   // styling + tooltip mark them as totals so the two count kinds can't be
   // mistaken for one another (a usability-test trust failure).
   const totalCount = (n: number, what: string) =>
-    `<span class="rail-count rail-count-total" title="${n} ${what} in the whole registry — a constant total, unaffected by scope">Σ ${n}</span>`;
+    `<span class="rail-count rail-count-total" title="${n} ${escapeHtml(what)} in the whole model — a constant total, unaffected by scope">Σ ${n}</span>`;
 
   const edgeRows = config.edgeKinds.map((k) =>
     k.always
@@ -447,9 +447,9 @@ ${edgeRows.join('\n')}
           return `
         <label class="rail-row">
           <input type="checkbox" data-domain="${safeDomain}" data-focus-key="domain-${safeDomain}" ${state.scope.domains[d] ? 'checked' : ''} />
-          <span class="rail-glyphs"><span class="glyph glyph-swatch" style="background:${domainColorOf(d)}"></span></span>
+          <span class="rail-glyphs"><span class="glyph glyph-swatch" style="background:${escapeHtml(String(domainColorOf(d)))}"></span></span>
           <span class="rail-row-label">${safeLabel}</span>
-          ${totalCount(domainTotals[d] ?? 0, `entities tagged ${safeLabel}`)}
+          ${totalCount(domainTotals[d] ?? 0, `entities tagged ${domainLabelOf(d)}`)}
         </label>`;
         })
         .join('')}
@@ -572,6 +572,6 @@ export function restoreRailFocus({
   focusKey: string | null;
 }): void {
   if (!focusKey) return;
-  const el = container.querySelector<HTMLElement>(`[data-focus-key="${focusKey}"]`);
+  const el = container.querySelector<HTMLElement>(`[data-focus-key=${cssAttrValue(focusKey)}]`);
   if (el) el.focus();
 }

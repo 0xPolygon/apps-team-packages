@@ -2,7 +2,7 @@
 import type { DashboardConfig } from './config.ts';
 import type { DashboardModel } from './model.ts';
 
-import { validateDashboard } from './config.ts';
+import { defaultEdgeKind, validateDashboard } from './config.ts';
 import {
   guardrailDomainButtonsHTML,
   launchpadBrowseHTML,
@@ -17,29 +17,40 @@ interface Props {
 }
 
 const { config, model } = Astro.props;
-const { branding, flow, launchpad, legend, notes, overlay, view } = config;
+const { branding, flow, launchpad, legend, notes, overlay, page, view } = config;
 // The review chip and the link table it opens exist only when some link facet
 // value is marked for review.
 const hasReview = (config.edgeFacets ?? []).some((f) => f.values.some((v) => v.needsReview));
 // A bad config or model fails the build with every problem listed, rather than
 // shipping a page that renders wrong.
 validateDashboard({ config, model });
-const showGroupByRepo =
-  view?.groupByRepoToggle !== false && model.entities.some((e) => e.repo !== undefined);
+// Mid-sentence, so in lower case: a label is written for a heading.
+const defaultKindLabel = defaultEdgeKind(config).label.toLowerCase();
+const showGroupBySecondary =
+  view?.groupBySecondaryToggle !== false && model.entities.some((e) => e.repo !== undefined);
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={page?.lang ?? 'en'}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{branding.documentTitle}</title>
     <link rel="icon" href={branding.faviconHref} />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
+    {/* A third-party request only when the site opts in (config.page.googleFonts). */}
+    {
+      page?.googleFonts && (
+        <>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link
+            href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+            rel="stylesheet"
+          />
+        </>
+      )
+    }
+    {/* The site's own head elements: fonts, meta tags, analytics. */}
+    <slot name="head" />
   </head>
   <body data-view="launchpad">
     {/* The set:html fragments are built by markup.ts, which escapes every config value. */}
@@ -60,11 +71,9 @@ const showGroupByRepo =
         </span>
       </button>
 
-      <!-- Always visible (launchpad AND graph view) — "what do the tiers mean"
-           should be answerable from anywhere in the dashboard, not just once
-           you're inside a scoped/focus view. Content filled by dashboard.ts
-           from the same CRITICALITY_TIER_DEFINITIONS the rail's info icon
-           tooltip reads, so the two affordances can't disagree. -->
+      {/* The legend is always visible (launchpad and graph view), so what its
+          vocabulary means is answerable from anywhere in the dashboard.
+          dashboard.ts fills it from config.legend. */}
       <Fragment set:html={legendHTML({ legend })} />
       <Fragment set:html={notesHTML({ notes })} />
 
@@ -163,20 +172,20 @@ const showGroupByRepo =
               <span class="toggle-text">Hide isolated</span>
             </label>
             {
-              showGroupByRepo && (
+              showGroupBySecondary && (
                 <label class="toggle-label">
-                  <input type="checkbox" id="group-by-repo" />
+                  <input type="checkbox" id="group-by-secondary" />
                   <span class="toggle-track">
                     <span class="toggle-thumb" />
                   </span>
-                  <span class="toggle-text">Group by repo</span>
+                  <span class="toggle-text">{view?.groupBySecondaryLabel ?? 'Group by secondary group'}</span>
                 </label>
               )
             }
             {
               overlay && (
                 <label class="toggle-label" title={overlay.toggleTitle}>
-                  <input type="checkbox" id="show-deprecation-effects" />
+                  <input type="checkbox" id="show-overlay" />
                   <span class="toggle-track">
                     <span class="toggle-thumb" />
                   </span>
@@ -202,7 +211,7 @@ const showGroupByRepo =
     </header>
 
     <main>
-      <!-- ── State 0: Launchpad — a router, not a dashboard ─────────────── -->
+      {/* State 0: Launchpad — a router, not a dashboard */}
       <section id="launchpad" aria-labelledby="launchpad-title">
         <div class="lp-inner">
           <h1 id="launchpad-title">What do you want to know?</h1>
@@ -236,19 +245,19 @@ const showGroupByRepo =
             </ul>
           </div>
           <p id="hero-search-hint" class="lp-search-hint" hidden>
-            Pick a service — its focus view shows everything that depends on it.
+            Pick an entity — its focus view shows everything that depends on it.
           </p>
 
-          <!-- Blast-radius leaderboard — shown when "What breaks if X breaks?"
-               primes the search: every entity ranked by transitive runtime
-               dependents, for the X the user didn't know to search for. -->
+          {/* Blast-radius leaderboard — shown when a card primes the search:
+              every entity ranked by transitive dependents, for the entity the
+              user didn't know to search for. */}
           <section id="blast-leaderboard" aria-labelledby="blast-leaderboard-title" hidden>
             <h2 id="blast-leaderboard-title" class="lp-domains-title">
               Or pick from the blast-radius leaderboard
             </h2>
             <p class="lp-blast-sub">
-              Ranked by how many entities break — directly or through any chain of runtime
-              dependencies — if this one breaks.
+              Ranked by how many entities break — directly or through any chain of
+              {defaultKindLabel} dependencies — if this one breaks.
             </p>
             <div id="blast-table" class="lp-blast-table"></div>
           </section>
@@ -261,14 +270,14 @@ const showGroupByRepo =
         </div>
       </section>
 
-      <!-- ── State 1: Graph view — rail (SCOPE) · canvas (FOCUS) · panel (INSPECT) ── -->
+      {/* State 1: Graph view — rail (SCOPE) · canvas (FOCUS) · panel (INSPECT) */}
       <div id="graph-view" hidden>
         <nav id="scope-rail" aria-label="Scope"></nav>
 
         <div id="canvas-wrap">
           <div id="cy"></div>
 
-          <!-- Table renderer — the canvas's inventory sibling for scoped views -->
+          {/* Table renderer — the canvas's inventory sibling for scoped views */}
           <div id="table-view" hidden></div>
 
           {flow && <div id="flow-view" hidden />}
@@ -308,9 +317,9 @@ const showGroupByRepo =
             </div>
           </div>
 
-          <!-- Deep link to an id that resolves to no entity — surfaced instead of a
-               silent fall-through to the launchpad, so a mistyped link reads as an
-               error rather than as the app "going home" on its own. -->
+          {/* Deep link to an id that resolves to no entity — surfaced instead of a
+              silent fall-through to the launchpad, so a mistyped link reads as an
+              error rather than as the app "going home" on its own. */}
           <div id="not-found" class="canvas-overlay" role="alert" hidden>
             <div class="overlay-box">
               <p class="overlay-title">Entity not found</p>

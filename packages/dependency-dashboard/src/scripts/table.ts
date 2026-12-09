@@ -1,14 +1,14 @@
 // Table renderer — the inventory sibling of the graph canvas. A scoped set of
 // entities renders as a sortable, filterable table: recognition and
 // completeness at any N, where the canvas answers topology and is guarded
-// above GUARDRAIL_LIMIT. The orchestrator decides what is visible (state.ts
+// above the guardrail limit (config.view.guardrailLimit). The orchestrator decides what is visible (state.ts
 // computeView) and passes the resulting ID set in, exactly as it does for the
 // canvas — the scope rail drives both renderers identically.
 //
 // The columns come from the config (config.table): the core supplies the
 // generic ones (name, category, summary, connections, blast) as builders below,
-// and an estate adds its own — tier chips, hosting, status — as plain column
-// definitions, so a config without those features simply has no such columns.
+// and a site adds its own as plain column definitions, so a column the config
+// does not list never appears.
 // The kind glyphs reuse the same classes and colours as the rail and canvas,
 // so the table teaches the visual encoding rather than inventing a second one.
 
@@ -24,9 +24,8 @@ export interface TableSort {
   dir: 'asc' | 'desc';
 }
 
-// Build the row model for one entity. Category for infra is its subtype — sorting the
-// Category column therefore groups the infrastructure surface by resource kind,
-// which is what an ops entry point wants.
+// Build the row model for one entity. Category is whatever the adapter put in
+// Entity.category, so sorting by it groups entities the way the site chose.
 function rowData(id: string): TableRow | null {
   const entity = entityById(id);
   if (!entity) return null;
@@ -95,9 +94,9 @@ export function connectionsColumn(): TableColumnConfig {
     cell: (r) => {
       const name = escapeHtml(r.name);
       return `<td class="col-num tbl-conn">
-                 <span title="${r.dependents} direct runtime dependents (things that use ${name})">${r.dependents} in</span>
+                 <span title="${r.dependents} direct dependents (things that use ${name})">${r.dependents} in</span>
                  <span class="tbl-conn-sep" aria-hidden="true">·</span>
-                 <span title="${r.dependencies} direct runtime dependencies (things ${name} uses)">${r.dependencies} out</span>
+                 <span title="${r.dependencies} direct dependencies (things ${name} uses)">${r.dependencies} out</span>
                </td>`;
     }
   };
@@ -122,16 +121,15 @@ export function directColumn(): TableColumnConfig {
     numeric: true,
     compare: (a, b) => a.dependents - b.dependents,
     cell: (r) =>
-      `<td class="col-num"><span title="${r.dependents} direct runtime dependents">${r.dependents}</span></td>`
+      `<td class="col-num"><span title="${r.dependents} direct dependents">${r.dependents}</span></td>`
   };
 }
 
 // Chains the user's sort levels in order (primary, secondary, tertiary, …) —
-// each level's own direction applies independently, so "Tier ascending, then
-// Maintenance descending" is exactly as easy to state as the reverse. Once every
-// explicit level ties, two implicit tiebreaks keep the order both meaningful
-// and fully deterministic: widest blast radius first (the leaderboard's
-// long-standing "hottest, and within it the widest blast" reading), then name.
+// each level's own direction applies independently, so "A ascending, then B
+// descending" is exactly as easy to state as the reverse. Once every explicit
+// level ties, two implicit tiebreaks keep the order both meaningful and fully
+// deterministic: widest blast radius first, then name.
 function compareRows({
   a,
   b,
@@ -170,9 +168,9 @@ export function createTableView({
 }): TableView {
   const columns = dashboardConfig().table[variant];
   // A chain of sort levels — index 0 is primary, index 1 secondary, etc. The
-  // public API (defaultSort/reset) still deals in one TableSort, matching
-  // every existing caller; multi-level sorting is purely an in-table
-  // interaction (shift-click), never something a caller needs to seed.
+  // public API (defaultSort/reset) deals in one TableSort; multi-level sorting
+  // is purely an in-table interaction (shift-click), never something a caller
+  // needs to seed.
   let sorts: TableSort[] = [{ ...defaultSort }];
   let filter = '';
   let currentIds: ReadonlySet<string> = new Set();
@@ -199,8 +197,8 @@ export function createTableView({
               .map((col) => {
                 const cls = col.numeric ? ' class="col-num"' : '';
                 if (!col.compare) return `<th scope="col"${cls}>${escapeHtml(col.label)}</th>`;
-                return `<th scope="col" aria-sort="none" data-sort-col="${col.key}"${cls}>
-                  <button type="button" class="tbl-sort" data-sort="${col.key}" title="Click to sort; shift-click to add as a secondary/tertiary sort">
+                return `<th scope="col" aria-sort="none" data-sort-col="${escapeHtml(col.key)}"${cls}>
+                  <button type="button" class="tbl-sort" data-sort="${escapeHtml(col.key)}" title="Click to sort; shift-click to add as a secondary/tertiary sort">
                     ${escapeHtml(col.label)}<span class="tbl-sort-rank" aria-hidden="true"></span><span class="tbl-sort-arrow" aria-hidden="true"></span>
                   </button>
                 </th>`;
@@ -288,9 +286,9 @@ export function createTableView({
   // (text ascending, numbers descending) and replaces the whole sort with just
   // that column; a second plain click on the same (sole) column flips it.
   // Shift-click adds the column as an additional sort level instead of
-  // replacing — Sheets/Excel-style multi-key sort, so "lowest tier with the
-  // highest maintenance effort" is a primary + shift-click-secondary away
-  // rather than unavailable. Shift-clicking a column already in the chain
+  // replacing — Sheets/Excel-style multi-key sort, so "lowest A with the
+  // highest B" is a primary + shift-click-secondary away rather than
+  // unavailable. Shift-clicking a column already in the chain
   // just flips that level's direction in place.
   container.querySelectorAll<HTMLButtonElement>('.tbl-sort').forEach((btn) => {
     btn.addEventListener('click', (evt) => {

@@ -23,7 +23,7 @@ function facetChipsHTML(edge: Edge): string {
       const value = facet.values.find((v) => v.key === edge.facets?.[facet.id]);
       if (!value) return '';
       const cls = facet.badgeClass ?? 'facet';
-      return `<span class="conn-badge conn-badge-${cls} conn-badge-${cls}-${escapeHtml(value.key)}"${value.title ? ` title="${escapeHtml(value.title)}"` : ''}>${escapeHtml(value.label)}</span>`;
+      return `<span class="conn-badge conn-badge-${escapeHtml(cls)} conn-badge-${escapeHtml(cls)}-${escapeHtml(value.key)}"${value.title ? ` title="${escapeHtml(value.title)}"` : ''}>${escapeHtml(value.label)}</span>`;
     })
     .join(' ');
 }
@@ -52,6 +52,9 @@ export function createLinksView({
     show({ edges, title }): void {
       const { byId } = modelIndex(dashboardModel());
       const extra = dashboardConfig().linkTable?.columns ?? [];
+      // The chip column holds every edge facet's value, so it is headed with the
+      // facets' own labels rather than a word that assumes what they measure.
+      const facetHeading = (dashboardConfig().edgeFacets ?? []).map((f) => f.label).join(' · ');
       const end = (id: string): string => {
         const label = byId.get(id)?.label ?? id;
         return `<button type="button" class="tbl-name-btn" data-entity-id="${escapeHtml(id)}" data-entity-label="${escapeHtml(label)}" title="${escapeHtml(id)}"><span class="tbl-name-text">${escapeHtml(label)}</span></button>`;
@@ -86,7 +89,7 @@ export function createLinksView({
           <table class="entity-table links-table">
             <thead><tr>
               <th scope="col">From</th><th scope="col">To</th><th scope="col">Kind</th>
-              <th scope="col">How sure</th><th scope="col">What</th>
+              <th scope="col">${escapeHtml(facetHeading)}</th><th scope="col">What</th>
               ${extra.map((c) => `<th scope="col">${escapeHtml(c.label)}</th>`).join('')}
             </tr></thead>
             <tbody>${rows || `<tr><td class="tbl-empty" colspan="${5 + extra.length}">No links to review in this view</td></tr>`}</tbody>

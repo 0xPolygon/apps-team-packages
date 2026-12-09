@@ -9,6 +9,7 @@ import type { Entity } from '../model.ts';
 import {
   dashboardConfig,
   dashboardModel,
+  defaultEdgeKind,
   domainColorOf,
   domainLabelOf,
   edgeKindConfig,
@@ -19,16 +20,33 @@ import { escapeHtml } from './dom.ts';
 
 export const EDGE_COLOR = '#2d4a72';
 
-// ── Indirect / data-plane edge encoding (edge.via) ───────────────────────────
-// An edge carrying `via` is INDIRECT: the consumer doesn't call the provider
-// directly but depends on data the provider materialises into a shared
-// datastore (the `via` entities). This is an orthogonal axis to the edge kind —
-// a via edge is still runtime/peer/dev — so it gets its OWN channel rather than
-// another kind: a teal line (the datastore colour) plus a pronounced curve,
-// distinct from the dark-blue direct edges regardless of their line-style. The
-// colour lives here so the canvas style and the inspect-panel "via" badge read
-// from one source.
+// ── Indirect edge encoding (edge.via) ────────────────────────────────────────
+// An edge carrying `via` is INDIRECT: it routes through other entities (the
+// `via` list) rather than joining its two ends directly. That is an axis
+// orthogonal to the edge kind — a via edge can be of any kind — so it gets its
+// own channel rather than another kind: a line in its own colour plus a
+// pronounced curve, distinct from direct edges whatever their line style. The
+// colour lives here so the canvas style and the inspect-panel badge read from
+// one source.
 export const EDGE_VIA_COLOR = '#0d9488';
+
+// The hover sentence for an edge when the config supplies none: its role, its
+// kind unless that is the default kind (which every unmarked edge has, so naming
+// it adds nothing), and what it routes through.
+export function edgeHoverText({
+  role,
+  kind,
+  via
+}: {
+  role: string;
+  kind: string;
+  via: string;
+}): string {
+  const parts = [role];
+  if (kind !== defaultEdgeKind().key) parts.push(kind);
+  if (via) parts.push(`via ${via}`);
+  return parts.join(' · ');
+}
 
 export function entityById(id: string): Entity | undefined {
   return modelIndex(dashboardModel()).byId.get(id);
@@ -65,7 +83,7 @@ export function edgeLegendGlyph(kindKey: string): string {
   if (!v) return '';
   const style =
     `border-top:${v.legendWidth}px ${v.lineStyle} ${EDGE_COLOR};` + `opacity:${v.legendOpacity};`;
-  return `<span class="glyph glyph-line" style="${style}"></span>`;
+  return `<span class="glyph glyph-line" style="${escapeHtml(style)}"></span>`;
 }
 
 // Fallback grey for an entity with no (or an unknown) domain.
@@ -95,7 +113,7 @@ export function domainChipsHTML({
   return domains
     .map(
       (d) =>
-        `<span class="${chipClass}" style="background:${domainColorOf(d)}">${escapeHtml(domainLabelOf(d))}</span>`
+        `<span class="${escapeHtml(chipClass)}" style="background:${escapeHtml(String(domainColorOf(d)))}">${escapeHtml(domainLabelOf(d))}</span>`
     )
     .join('');
 }
@@ -120,7 +138,7 @@ export function glyphHTML({
   color: string;
   dim?: boolean;
 }): string {
-  return `<span class="glyph glyph-${shape}${dim ? ' glyph-dim' : ''}" style="background:${color}"></span>`;
+  return `<span class="glyph glyph-${escapeHtml(shape)}${dim ? ' glyph-dim' : ''}" style="background:${escapeHtml(color)}"></span>`;
 }
 
 export function svgDataUri({
@@ -152,8 +170,8 @@ export function inlineIcon({
   const path = dashboardConfig().iconPaths[iconKey];
   if (!path) return '';
   return (
-    `<svg class="${cssClass}" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="color:${color}" aria-hidden="true">` +
-    `<path fill="currentColor" d="${path}"/></svg>`
+    `<svg class="${escapeHtml(cssClass)}" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="color:${escapeHtml(color)}" aria-hidden="true">` +
+    `<path fill="currentColor" d="${escapeHtml(path)}"/></svg>`
   );
 }
 
@@ -181,7 +199,7 @@ export function entityInfo(id: string): EntityInfo | null {
 }
 
 // Resolve the display label for any focusable target — an entity or a group
-// (`svcgroup:<id>`). Returns null when the ID resolves to nothing, so deep
+// (`group:<id>`). Returns null when the ID resolves to nothing, so deep
 // links to unknown targets can fall back gracefully.
 export function focusTargetLabel(id: string): string | null {
   const groupId = groupIdOf(id);
@@ -255,7 +273,7 @@ export function buildSearchIndex(): SearchItem[] {
       subtype: entity.subtype ?? null,
       icon: entityIcon(entity),
       glyphShape: kind.glyph.shape,
-      // Owned services tint by domain; everything else by its fill.
+      // A kind may ask to tint by domain (colorBy); everything else by its fill.
       color: kind.colorBy === 'domain' ? domainColor(entity.domains) : entityFill(entity),
       matchText: (entity.searchText ?? `${entity.label} ${entity.id}`).toLowerCase()
     };

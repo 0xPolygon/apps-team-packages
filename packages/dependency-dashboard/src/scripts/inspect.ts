@@ -10,9 +10,9 @@
 // rail rows responsible (via onRevealHidden) — reconciling the two surfaces
 // instead of asking the user to take the mismatch on faith.
 //
-// What the panel says about the entity itself — tier chips, deprecation
-// banners, deployment detail — comes from the config's inspect sections, so an
-// estate without those features renders none of them. The connection lists are
+// What the panel says about the entity itself comes from the config's inspect
+// sections, so a config without sections shows only the header and the
+// connections. The connection lists are
 // the core's.
 
 import type { Edge } from '../model.ts';
@@ -39,9 +39,8 @@ interface ConnEdgeData {
   role: string;
   kind: string;
   facets: Readonly<Record<string, string>>;
-  // Entity id(s) of the mediating datastore for an INDIRECT (data-plane) edge —
-  // the consumer reads data the provider writes into these, never calls it
-  // directly. Empty = a direct edge.
+  // Entity id(s) an INDIRECT edge routes through (Edge.via). Empty = a direct
+  // edge.
   via: readonly string[];
   caveat: string | undefined;
   details: string[];
@@ -58,7 +57,7 @@ function toEdgeData(e: Edge): ConnEdgeData {
   };
 }
 
-// Chips for the edge's facet values (failure mode, provenance, …). Absent means
+// Chips for the edge's facet values (config.edgeFacets). Absent means
 // UNASSESSED, never defaulted, so only edges carrying a value get a chip.
 function edgeFacetBadgesHTML(facets: Readonly<Record<string, string>>): string {
   return (dashboardConfig().edgeFacets ?? [])
@@ -67,7 +66,7 @@ function edgeFacetBadgesHTML(facets: Readonly<Record<string, string>>): string {
       if (!value) return '';
       const cls = facet.badgeClass ?? 'facet';
       const title = value.title ? ` title="${escapeHtml(value.title)}"` : '';
-      return ` <span class="conn-badge conn-badge-${cls} conn-badge-${cls}-${escapeHtml(value.key)}"${title}>${escapeHtml(value.label)}</span>`;
+      return ` <span class="conn-badge conn-badge-${escapeHtml(cls)} conn-badge-${escapeHtml(cls)}-${escapeHtml(value.key)}"${title}>${escapeHtml(value.label)}</span>`;
     })
     .join('');
 }
@@ -80,27 +79,23 @@ function connItemHTML({ nodeId, edgeData }: { nodeId: string; edgeData: ConnEdge
     ? inlineIcon({ iconKey: target.icon.key, color: target.icon.color, cssClass: 'conn-node-icon' })
     : '';
 
-  // Non-default kinds get a badge so a dev-only dep (e.g. shared lint
-  // config) is never mistaken for runtime blast radius. A kind that names its
-  // own chip (config.edgeKinds[].chip) shows those words, default kind included.
+  // Non-default kinds get a badge so a link of another kind is never mistaken
+  // for one of the default kind. A kind that names its own chip (config.edgeKinds[].chip) shows those words, default kind included.
   const chip = edgeKindConfig(edgeData.kind)?.chip;
   const kindBadge =
     chip !== undefined || edgeData.kind !== defaultEdgeKind().key
       ? ` <span class="conn-badge conn-badge-kind">${escapeHtml(chip ?? edgeData.kind)}</span>`
       : '';
 
-  // Indirect-edge marker — when the edge routes through a shared datastore the
-  // consumer reads (via), an INDIRECT chip beside the target makes the
-  // data-plane relationship explicit (mirrors the teal canvas line), and a row
-  // below names each mediating datastore. The names are plain text, not nav
-  // buttons: this button already navigates to the dependency, and nesting a
-  // button inside it would be invalid markup — the mediator is identification,
-  // the row below the connection list is where datastores are themselves
-  // focusable.
+  // Indirect-edge marker — when the edge routes through other entities (via),
+  // an INDIRECT chip beside the target says so (mirroring the indirect line on
+  // the canvas), and a row below names each entity it routes through. The names
+  // are plain text, not nav buttons: this button already navigates to the
+  // dependency, and nesting a button inside it would be invalid markup.
   const isIndirect = edgeData.via.length > 0;
   const badge = dashboardConfig().inspect?.indirectBadge ?? {
     label: 'INDIRECT',
-    title: 'Indirect dependency — mediated by a shared datastore, not a direct call'
+    title: 'Routes through another entity'
   };
   const indirectBadge = isIndirect
     ? ` <span class="conn-badge conn-badge-indirect" title="${escapeHtml(badge.title)}">${escapeHtml(badge.label)}</span>`
@@ -221,13 +216,13 @@ export function createInspector({
       .join('');
     const domains = members[0]?.domains ?? [];
     return {
-      typeLabel: 'service group',
+      typeLabel: 'group',
       name: groupLabel(groupId),
       html: `
-    <div class="detail-info"><strong>Group ID:</strong> <code>${escapeHtml(groupId)}</code></div>
+    <div class="detail-meta"><strong>Group ID:</strong> <code>${escapeHtml(groupId)}</code></div>
     <div class="detail-domains domain-chips">${domainChipsHTML({ domains, chipClass: 'domain-tag' })}</div>
     <div class="detail-section">
-      <h4>Services in this group (${members.length})</h4>
+      <h4>Entities in this group (${members.length})</h4>
       <ul class="conn-list">${memberLinks}</ul>
     </div>`
     };
