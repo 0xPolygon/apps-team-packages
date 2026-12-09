@@ -617,11 +617,14 @@ export function isPrototypeKey(key: string): boolean {
   return PROTOTYPE_KEYS.includes(key);
 }
 
-// Entity ids may not start with a prefix the dashboard gives its own focus ids:
-// "group:" names a whole group and is read before any entity id, so an entity
-// named that way could never be opened. ("loop:" is not reserved: an entity id
-// wins over a loop reading.)
-const RESERVED_ID_PREFIXES = ['group:'];
+// Entity ids share one id space with the ids the dashboard makes for itself: a
+// group's focus id ("group:", read before any entity id) and the canvas's group
+// boxes ("secondary:"), merged mutual edges ("mutual:") and edges ("e" and a
+// number). An entity with such an id could never be opened, or would push another
+// element off the canvas. ("loop:" is not reserved: an entity id wins over a loop
+// reading.)
+const RESERVED_ID_PREFIXES = ['group:', 'mutual:', 'secondary:'];
+const CANVAS_EDGE_ID = /^e\d+$/;
 
 function reservedKeyProblems({
   keys,
@@ -985,6 +988,8 @@ function collectModelProblems({
       if (entity.id.startsWith(prefix))
         problems.push(`entities: "${entity.id}" starts with the reserved prefix "${prefix}"`);
     }
+    if (CANVAS_EDGE_ID.test(entity.id))
+      problems.push(`entities: "${entity.id}" has the reserved form "e" and a number`);
     ids.add(entity.id);
     const kind = kinds.get(entity.kind);
     if (!kind) {

@@ -11,6 +11,7 @@ import type { FlowShape, Route, ScopedRenderer, ViewOptions } from '../src/scrip
 import type { Scope } from '../src/scripts/state.ts';
 
 import { setDashboard } from '../src/config.ts';
+import { loopMembersOf } from '../src/model.ts';
 import { defaultViewOptions, parseRoute, routeToHash } from '../src/scripts/route.ts';
 import { applyLens, defaultScope } from '../src/scripts/state.ts';
 import { exampleConfig, noFlowConfig } from './fixtures/config.ts';
@@ -243,6 +244,13 @@ describe('route codec tolerance', () => {
   // Catches a link cut inside a percent escape throwing at start-up.
   it('sends an entity link cut inside an escape to the launchpad', () => {
     expect(parseRoute('#/e/basket%E2%8')).deep.equal({ kind: 'launchpad' });
+  });
+
+  // Catches a loop link cut inside a member's (doubly escaped) escape throwing at start-up.
+  it('reads a loop link cut inside a member escape as no loop', () => {
+    const route = parseRoute('#/e/loop%3Aa%25E2%258%2Bbasket');
+    if (route.kind !== 'entity') throw new Error('expected an entity route');
+    expect(loopMembersOf(route.id)).equal(null);
   });
 
   // Catches a malformed path opening a broken view rather than the launchpad.
