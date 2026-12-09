@@ -1,18 +1,18 @@
 // The seam between the schema-neutral dashboard core and whichever estate it
-// renders. Everything that names a specific estate — kinds, facets, tier
+// renders. Everything that names a specific estate — kinds, facets, their
 // vocabulary, lenses, launchpad copy, branding — lives in a DashboardConfig
-// supplied by the page entrypoint, never imported by the core, so a second
-// site can pass a different config and model without touching this directory.
+// supplied by the page entrypoint, never imported by the core, so any site can
+// pass its own config and model without touching this package.
 //
 // Kinds, facets, edge kinds and flags are open string keys defined here. Every
-// estate-specific feature (facet scope dimensions, flags, the deprecation-style
+// estate-specific feature (facet scope dimensions, flags, the
 // overlay, the legend, the leaderboard, inspect sections) is optional: a config
 // that omits one gets a dashboard without it, not an empty placeholder.
 //
-// The config and model are injected once, before any dashboard module
-// evaluates, and read lazily at call time: the core modules hold no
-// config-derived module-scope state, otherwise import order would decide which
-// estate they render.
+// The config and model are injected once, before the client entry point is
+// imported. Most modules read them lazily at call time; the entry point itself
+// builds its initial view state from the config as it is imported, so injecting
+// after that import would render with no config at all.
 
 import type cytoscape from 'cytoscape';
 
@@ -279,6 +279,9 @@ export interface FlowConfig {
     // After the count of messages an actor sends to itself: "1 message <one>",
     // "3 messages <many>". Two forms because the verb agrees with the count.
     inside: { one: string; many: string };
+    // The letters in a matrix cell for an actor that emits into, and receives
+    // from, the channel. Default "P" and "C" (producer, consumer).
+    cellLetters?: { emit: string; receive: string };
   };
 }
 
@@ -287,6 +290,8 @@ export interface PopoverConfig {
   buttonLabel: string;
   title: string;
   dialogLabel: string;
+  // Trusted site-authored HTML, inserted as markup without escaping. Never build
+  // it from model data or anything a reader can influence.
   contentHTML: string;
 }
 
@@ -341,7 +346,8 @@ export interface TableColumnConfig {
   numeric?: boolean;
   // Absent makes the column unsortable.
   compare?: (a: TableRow, b: TableRow) => number;
-  // The whole <td>.
+  // The whole <td>: trusted site-authored HTML, inserted without escaping. The
+  // function must escape every model value it puts in it (escapeHtml).
   cell: (row: TableRow) => string;
 }
 
@@ -362,8 +368,14 @@ export interface DashboardConfig {
   };
   // Omitted means the defaults.
   view?: {
-    // Offer the "Group by repo" toggle. Defaults to true when entities carry a repo.
-    groupByRepoToggle?: boolean;
+    // Offer the View menu toggle that boxes entities by their secondary group
+    // (Entity.repo). Defaults to true when any entity carries one.
+    groupBySecondaryToggle?: boolean;
+    // The words of that toggle. Defaults to "Group by secondary group".
+    groupBySecondaryLabel?: string;
+    // A scoped (unfocused) graph with more nodes than this shows the guardrail
+    // instead of drawing. Defaults to 30.
+    guardrailLimit?: number;
     // The layout a focus view opens in. Defaults to 'dagre' (a ranked tree); an
     // estate whose focus targets can have dozens of same-rank neighbours picks
     // 'cose' so they do not stack in one column.
@@ -388,7 +400,8 @@ export interface DashboardConfig {
     // One tile row per facet, routing to the table filtered to one value.
     facetTiles?: FacetTileConfig[];
     // The blast-radius leaderboard also admits any entity carrying one of
-    // these facet values, so a high-tier, low-blast entity is not dropped.
+    // these facet values, so an entity the config marks as important is listed even when
+    // nothing depends on it.
     leaderboard?: {
       facet: string;
       values: string[];
@@ -406,7 +419,8 @@ export interface DashboardConfig {
   iconPaths: Record<string, string>;
   groupLabels?: Record<string, string>;
   canvas: {
-    // The facet whose value draws as an outline ring (data.tier / data.tierColor).
+    // The facet whose value draws as an outline ring (node data: outline,
+    // outlineColor, outlineIndex).
     outlineFacet?: string;
     // Cytoscape rules for node types, inserted after the base node rule.
     nodeStyles: cytoscape.StylesheetStyle[];
@@ -433,10 +447,12 @@ export interface DashboardConfig {
     // indistinguishable from one that has no links at all.
     markOutsideLinks?: boolean;
   };
-  // The "show deprecation effects"-style overlay: greys out everything that
-  // transitively depends on an entity carrying the flag.
+  // A View menu overlay: marks every entity carrying the flag (node data
+  // overlay = 1) and greys out everything that transitively depends on one
+  // (impacted = 1).
   overlay?: { flag: string; toggleLabel: string; toggleTitle: string };
-  // A header popover explaining a vocabulary (the criticality tiers).
+  // A header popover explaining the config's own vocabulary (what the outline
+  // colours mean, say).
   legend?: PopoverConfig;
   // A second header popover, for what a reader must know about the data itself
   // (what it does not cover).
@@ -447,23 +463,36 @@ export interface DashboardConfig {
     blast: TableColumnConfig[];
   };
   inspect?: {
-    // Each returns HTML (or '') placed between the entity header and its connections.
+    // Each returns trusted site-authored HTML (or '') placed between the entity
+    // header and its connections, without escaping. The function must escape
+    // every model value it puts in it; the same holds for detail and
+    // connectionDetails below.
     sections: ((ctx: InspectContext) => string)[];
-    // The entity's own detail block (repository, deployment, address…), placed after the sections.
+    // The entity's own detail block (links, location, owners…), placed after the sections.
     detail?: (ctx: InspectContext) => string;
-    // Extra lines inside each connection item, one string per line.
+    // Extra lines inside each connection item, one trusted HTML string per line.
     connectionDetails?: (edge: Edge) => string[];
     // The headings of the two connection lists for one entity, where "Depends
     // on" and "Used by" would misdescribe its links (what a channel delivers to
     // does not depend on it in that direction). Absent, or a side left out,
     // keeps the core's words.
     connectionTitles?: (ctx: InspectContext) => { out?: string; in?: string };
-    // The chip on a connection that routes through other entities. Defaults to
-    // the datastore wording.
+    // The chip on a connection that routes through other entities (Edge.via).
+    // Defaults to "INDIRECT", titled "Routes through another entity".
     indirectBadge?: { label: string; title: string };
   };
-  // Extra columns of the link table the review chip opens; each returns a whole <td>.
+  // Extra columns of the link table the review chip opens; each returns a whole
+  // <td> of trusted site-authored HTML (escape model values inside it).
   linkTable?: { columns: { label: string; cell: (edge: Edge) => string }[] };
+  // The page shell. Omitted means lang "en" and no web fonts.
+  page?: {
+    // The html element's lang attribute.
+    lang?: string;
+    // Load the stylesheet's display fonts (Syne, JetBrains Mono) from Google
+    // Fonts. Off by default so a page makes no third-party request unless the
+    // site chooses to; without them the sheet falls back to system fonts.
+    googleFonts?: boolean;
+  };
 }
 
 let currentConfig: DashboardConfig | null = null;
@@ -562,8 +591,8 @@ export function edgeNeedsReview(edge: Edge): boolean {
 // URL parameters the core itself owns; a config's own params must avoid them.
 const RESERVED_PARAMS = ['t', 'e', 'd', 'y', 'o', 'v', 'f', 'r'];
 
-export function defaultEdgeKind(): EdgeKindConfig {
-  const kinds = dashboardConfig().edgeKinds;
+export function defaultEdgeKind(config: DashboardConfig = dashboardConfig()): EdgeKindConfig {
+  const kinds = config.edgeKinds;
   const found = kinds.find((k) => k.default) ?? kinds[0];
   if (!found) throw new Error('Dashboard config has no edge kinds');
   return found;
@@ -575,6 +604,13 @@ export function edgeKindOf(edge: Edge): string {
 
 export function edgeKindConfig(key: string): EdgeKindConfig | undefined {
   return dashboardConfig().edgeKinds.find((k) => k.key === key);
+}
+
+// Config and model keys index plain objects (scope rows, facet records). A key
+// of "__proto__", "constructor" or "prototype" would reach Object.prototype
+// instead of an own property, so every write keyed by one skips these.
+export function isPrototypeKey(key: string): boolean {
+  return key === '__proto__' || key === 'constructor' || key === 'prototype';
 }
 
 // Edge kinds with a rail toggle, in config order.
@@ -676,6 +712,11 @@ function collectConfigProblems(config: DashboardConfig): string[] {
       message: `flags: "${item.key}" needs a label and a colour`
     });
   }
+  const guardrail = config.view?.guardrailLimit;
+  check({
+    ok: guardrail === undefined || (Number.isInteger(guardrail) && guardrail >= 1),
+    message: 'view.guardrailLimit: must be a whole number, 1 or more'
+  });
   if (config.overlay) {
     check({
       ok: flagKeys.has(config.overlay.flag),
@@ -692,6 +733,21 @@ function collectConfigProblems(config: DashboardConfig): string[] {
     ok: new Set([...params, ...RESERVED_PARAMS]).size === params.length + RESERVED_PARAMS.length,
     message: `URL parameters: facet and flag params must be unique and not reuse ${RESERVED_PARAMS.join(', ')}`
   });
+
+  // An attr becomes part of an attribute NAME (data-<attr>), where escaping
+  // cannot help: a space or "=" would start a new attribute.
+  const attrs = [
+    ...facets.flatMap((f) => (f.rail ? [f.rail.attr] : [])),
+    ...(config.flags ? [config.flags.attr] : []),
+    ...(config.edgeFacets ?? []).flatMap((f) => (f.rail ? [f.rail.attr] : [])),
+    ...(config.launchpad.facetTiles ?? []).map((t) => t.attr)
+  ];
+  for (const attr of attrs) {
+    check({
+      ok: /^[a-z][a-z0-9-]*$/.test(attr),
+      message: `attr "${attr}": use lowercase letters, digits and dashes only`
+    });
+  }
 
   const columnKeys = new Set([...config.table.scope, ...config.table.blast].map((c) => c.key));
   unique({ keys: config.table.scope.map((c) => c.key), where: 'table.scope' });

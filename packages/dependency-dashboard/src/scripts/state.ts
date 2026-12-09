@@ -20,6 +20,7 @@ import {
   domainKeys,
   edgeKindConfig,
   edgeKindOf,
+  isPrototypeKey,
   railEdgeFacets,
   scopeFacets,
   toggleEdgeKinds,
@@ -30,11 +31,16 @@ import { entityById } from './data.ts';
 import { mutualPairs, rings } from './loops.ts';
 
 // Any scoped (non-focused) view that would draw more than this many nodes
-// shows the guardrail interstitial instead of rendering. Chosen so every
-// single-domain view renders directly while whole-catalog views ask for
-// narrower intent first. Focus views are exempt: the user already named an
-// exact entity, and no 1-hop neighbourhood is expected to be that large.
-export const GUARDRAIL_LIMIT = 30;
+// shows the guardrail interstitial instead of rendering, because a graph that
+// large answers no question. The default lets a modest view render directly
+// while a whole-model view asks for narrower intent first; a site whose views
+// are larger or smaller sets config.view.guardrailLimit. Focus views are
+// exempt: the user already named an exact entity.
+export const DEFAULT_GUARDRAIL_LIMIT = 30;
+
+export function guardrailLimit(): number {
+  return dashboardConfig().view?.guardrailLimit ?? DEFAULT_GUARDRAIL_LIMIT;
+}
 
 // ── Canvas layout ─────────────────────────────────────────────────────────────
 // Named here, not in graph.ts, so the URL codec (route.ts) and its Node-run
@@ -125,9 +131,11 @@ export function applyLens({ scope, lens }: { scope: Scope; lens: string }): void
     scope.edges[k.key] = def.edges?.[k.key] ?? defaults.edges[k.key] ?? false;
   }
   for (const facet of scopeFacets()) {
+    if (isPrototypeKey(facet.id)) continue;
     const admitted = def.facets?.[facet.id];
     const row = (scope.facets[facet.id] ??= {});
     for (const v of facet.values) {
+      if (isPrototypeKey(v.key)) continue;
       row[v.key] = admitted
         ? admitted.includes(v.key)
         : (defaults.facets[facet.id]?.[v.key] ?? true);
@@ -283,10 +291,10 @@ export function computeView({ focusId, scope, hideIsolated }: ViewInput): Comput
       nodeIds.add(id);
     }
 
-    // Domain-restricted views: entities that carry no domains (most infra and
-    // packages) are only meaningful when something in the selected domains
-    // actually uses them — otherwise every domain view would drag in the whole
-    // infrastructure estate. With all domains on, they stay unconditionally.
+    // Domain-restricted views: entities that carry no domains (shared
+    // building blocks, typically) are only meaningful when something in the
+    // selected domains actually uses them — otherwise every domain view would
+    // drag in every unassigned entity. With all domains on, they stay unconditionally.
     if (!domainsAllOn(scope)) {
       const domainAnchored = new Set([...nodeIds].filter((id) => entityDomains(id).length > 0));
       for (const id of [...nodeIds]) {
@@ -369,11 +377,10 @@ function cloneScope(scope: Scope): Scope {
 // Entities the current domain/edge selection admits, with every type row
 // forced on. The rail's per-row counts and browse lists share this so both
 // stay consistent with what the renderers would actually show if the row were
-// checked — including the rule that no-domain entities (most infra and
-// packages) only count under a domain restriction when something in the
-// selected domains actually uses them. Counting them unconditionally is how
-// the rail used to drift from the canvas ("Backend 6" beside a 12-entity
-// domain tile) and lose tester trust.
+// checked — including the rule that no-domain entities only count under a
+// domain restriction when something in the selected domains actually uses
+// them. Counting them unconditionally would make a rail count disagree with
+// what the canvas draws for the same selection.
 export function eligibleEntityIds({
   scope,
   hideIsolated
@@ -382,8 +389,8 @@ export function eligibleEntityIds({
   hideIsolated: boolean;
 }): Set<string> {
   // Type-row counts must honour the active facet/flag selection (just like the
-  // domain selection) so the rail stays the visible truth of the canvas — an EM
-  // filtering to legacy sees "Backend 3" reflect only the legacy backends.
+  // domain selection) so the rail stays the visible truth of the canvas: with a
+  // facet filtered to one value, each type row counts only entities carrying it.
   const probe = cloneScope(scope);
   probe.types = Object.fromEntries(typeRowKeys().map((k) => [k, true]));
   return computeView({ focusId: null, scope: probe, hideIsolated }).nodeIds;
@@ -458,12 +465,12 @@ export function flagCounts({
   return counts;
 }
 
-// ── Runtime connection metrics ────────────────────────────────────────────────
+// ── Connection metrics ────────────────────────────────────────────────────────
 // Direct counts drive the table renderer's Connections column; the transitive
 // closure drives the blast-radius leaderboard. Both consider only edge kinds
-// marked blastRadius — peer/dev reach is tooling reach, not blast radius. The
-// model is immutable for the page's lifetime and tiny, so each map is computed
-// once per model on first use and cached.
+// marked blastRadius, so a kind the config does not count as breakage never
+// inflates them. The model is immutable for the page's lifetime and small, so
+// each map is computed once per model on first use and cached.
 
 export interface RuntimeConnections {
   dependents: number;

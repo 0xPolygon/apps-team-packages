@@ -4,7 +4,7 @@
 
    A separate sheet from dashboard.css on purpose: a site imports it only when
    its config switches one of these on, so a site that uses none of them ships
-   exactly the stylesheet it always did. */
+   none of these rules. */
 
 /* ── Flow view surface ─────────────────────────────────────────────────────── */
 #flow-view,
@@ -423,12 +423,12 @@
   display: inline-block;
 }
 
-.fm-group-summary {
+.fm-group-meta {
   color: var(--text-secondary);
   margin-left: 8px;
 }
 
-/* The name column stays put while the service columns scroll under it. */
+/* The name column stays put while the actor columns scroll under it. */
 .flow-matrix tbody th,
 .flow-matrix thead th:first-child {
   position: sticky;

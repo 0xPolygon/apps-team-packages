@@ -16,7 +16,7 @@
 //   f  flow shape     lanes | matrix    (flow only, and only when the user chose one)
 //   r  link table     1                 (only while the review chip's table is open)
 //   y  canvas layout  dagre | cose
-//   o  View-menu toggles that are ON   hideIsolated, groupByRepo, showDeprecationEffects
+//   o  View-menu toggles that are ON   hideIsolated, groupBySecondary, showOverlay
 //
 // The View menu is canvas-only, but its params ride along on table views too so
 // that switching the recipient to Graph shows the sender's canvas.
@@ -30,20 +30,20 @@
 //   …  one param for the flags (config.flags.urlParam), listing the ON flags
 //   …  one param per rail edge facet (config.edgeFacets[].rail.urlParam), listing its ON values
 //
-// One site might name its facet and flag params c (criticality), l (lifecycle)
-// and m (deprecation markers); each estate's config chooses its own, and a config without facets or flags simply has none.
+// Each config names its own facet and flag params (single letters keep links
+// short); a config without facets or flags simply has none.
 //
 // A PRESENT-but-empty list param (`t=`, `o=`) means everything in it is off; an
-// ABSENT param means "not specified" and keeps the default, so links minted
-// before a param existed still open. Unknown tokens are dropped, not fatal.
-// Legacy forms still parse: the single-domain path `#/d/<domain>` (superseded
-// by `d=<domain>`) and a single facet value (a one-element list).
+// ABSENT param means "not specified" and keeps the default, so a link minted
+// before a config added a param still opens. Unknown tokens are dropped, not
+// fatal.
 
 import type { LayoutName, Scope } from './state.ts';
 
 import {
   dashboardConfig,
   domainKeys,
+  isPrototypeKey,
   railEdgeFacets,
   reviewFacet,
   scopeFacets,
@@ -64,14 +64,14 @@ export type FlowShape = 'auto' | 'lanes' | 'matrix';
 export interface ViewOptions {
   layout: LayoutName;
   hideIsolated: boolean;
-  groupByRepo: boolean;
-  showDeprecationEffects: boolean;
+  groupBySecondary: boolean;
+  showOverlay: boolean;
 }
 
 export type Route =
   | { kind: 'launchpad' }
   // `flow` is present only when the focus opens in the flow renderer (v=flow), so
-  // a graph focus route is the same object it always was.
+  // a graph focus route carries no flow field at all.
   | {
       kind: 'entity';
       id: string;
@@ -104,16 +104,16 @@ export function defaultViewOptions({ kind }: { kind: 'entity' | 'scoped' }): Vie
         ? (dashboardConfig().view?.focusLayout ?? 'dagre')
         : (dashboardConfig().view?.scopedLayout ?? 'cose'),
     hideIsolated: true,
-    groupByRepo: false,
-    showDeprecationEffects: false
+    groupBySecondary: false,
+    showOverlay: false
   };
 }
 
 const LAYOUTS: LayoutName[] = ['dagre', 'cose'];
 const TOGGLE_KEYS: (keyof Omit<ViewOptions, 'layout'>)[] = [
   'hideIsolated',
-  'groupByRepo',
-  'showDeprecationEffects'
+  'groupBySecondary',
+  'showOverlay'
 ];
 function edgeKeys(): string[] {
   return toggleEdgeKinds().map((k) => k.key);
@@ -144,13 +144,16 @@ function applyList({
 }): void {
   if (value === null) return;
   const on = new Set(value.split(','));
-  for (const k of keys) record[k] = on.has(k);
+  for (const k of keys) {
+    if (isPrototypeKey(k)) continue;
+    record[k] = on.has(k);
+  }
 }
 
 // Built by hand rather than via URLSearchParams.toString(), which would
-// percent-encode every comma (`t=backend%2Cfrontend`). Every token is a schema
-// enum key, row key or option name — letters, digits and dashes — so nothing
-// needs escaping and the link stays readable.
+// percent-encode every comma (`t=a%2Cb`), so the link stays readable. List
+// tokens are config and model keys written unencoded, so keys should keep to
+// letters, digits and dashes.
 function viewQuery(options: ViewOptions): string {
   return `y=${options.layout}&o=${TOGGLE_KEYS.filter((k) => options[k]).join(',')}`;
 }
@@ -200,6 +203,7 @@ function scopeFromParams(params: URLSearchParams): Scope {
   applyList({ record: scope.edges, keys: edgeKeys(), value: params.get('e') });
   applyList({ record: scope.domains, keys: domainKeys(), value: params.get('d') });
   for (const facet of scopeFacets()) {
+    if (isPrototypeKey(facet.id)) continue;
     applyList({
       record: (scope.facets[facet.id] ??= {}),
       keys: facet.values.map((v) => v.key),
@@ -210,6 +214,7 @@ function scopeFromParams(params: URLSearchParams): Scope {
   if (flags)
     applyList({ record: scope.flags, keys: flagKeys(), value: params.get(flags.urlParam) });
   for (const facet of railEdgeFacets()) {
+    if (isPrototypeKey(facet.id)) continue;
     applyList({
       record: (scope.edgeFacets[facet.id] ??= {}),
       keys: facet.values.map((v) => v.key),
@@ -266,7 +271,7 @@ export function parseRoute(hash: string): Route {
     };
   }
 
-  // Absent `v` means table — the scoped default, and what pre-renderer links carry.
+  // Absent `v` means table, the scoped default.
   const renderer: ScopedRenderer = wantsFlow
     ? 'flow'
     : params.get('v') === 'graph'
@@ -282,14 +287,5 @@ export function parseRoute(hash: string): Route {
     ...links
   });
   if (path === '#/g') return scoped(scopeFromParams(params));
-
-  const domainMatch = /^#\/d\/(.+)$/.exec(path);
-  const legacyDomain = domainKeys().find((d) => d === domainMatch?.[1]);
-  if (legacyDomain) {
-    const scope = scopeFromParams(params);
-    // The path form predates the `d=` param; an explicit `d=` wins if both appear.
-    if (!params.has('d')) for (const d of domainKeys()) scope.domains[d] = d === legacyDomain;
-    return scoped(scope);
-  }
   return { kind: 'launchpad' };
 }

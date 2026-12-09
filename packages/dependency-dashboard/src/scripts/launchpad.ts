@@ -6,6 +6,7 @@
 import type { LaunchpadCardConfig } from '../config.ts';
 
 import { dashboardConfig, domainKeys, scopeFacets } from '../config.ts';
+import { cssAttrValue } from './dom.ts';
 import { defaultScope, domainCounts, facetCounts } from './state.ts';
 
 export interface LaunchpadActions {
@@ -32,7 +33,7 @@ export function initLaunchpad({
   // Live entity counts on the domain tiles
   const counts = domainCounts();
   for (const d of domainKeys()) {
-    const el = root.querySelector(`[data-count-for="${d}"]`);
+    const el = root.querySelector(`[data-count-for=${cssAttrValue(d)}]`);
     if (el) el.textContent = `${counts[d]} entities`;
   }
 
@@ -50,11 +51,13 @@ export function initLaunchpad({
       facet: facet.id
     });
     for (const v of facet.values) {
-      const tileEl = root.querySelector(`[data-${tile.attr}-tile="${v.key}"]`);
+      const tileEl = root.querySelector(`[data-${tile.attr}-tile=${cssAttrValue(v.key)}]`);
       if (!tileEl) continue;
-      const countEl = tileEl.querySelector(`[data-${facet.rail.attr}-count-for="${v.key}"]`);
+      const countEl = tileEl.querySelector(
+        `[data-${facet.rail.attr}-count-for=${cssAttrValue(v.key)}]`
+      );
       if (countEl) countEl.textContent = `${tileCounts[v.key] ?? 0} entities`;
-      const swatchEl = tileEl.querySelector(`[data-swatch-for="${v.key}"]`);
+      const swatchEl = tileEl.querySelector(`[data-swatch-for=${cssAttrValue(v.key)}]`);
       if (swatchEl instanceof HTMLElement) swatchEl.style.background = v.color;
       tileEl.setAttribute('aria-label', v.label);
     }

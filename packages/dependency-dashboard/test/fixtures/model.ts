@@ -96,7 +96,7 @@ export const exampleModel: DashboardModel = {
 };
 
 // A function, like a real site's adapter, so the page and its client script each
-// ask for the model the same way they would for an estate read from a registry.
+// ask for the model the same way they would for one read from source data.
 export function buildExampleModel(): DashboardModel {
   return exampleModel;
 }

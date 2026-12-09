@@ -33,7 +33,19 @@
         "import": "./dist/scripts/dashboard.js"
       },
       "./styles/dashboard.css": "./dist/styles/dashboard.css",
-      "./styles/flow.css": "./dist/styles/flow.css"
+      "./styles/flow.css": "./dist/styles/flow.css",
+      "./scripts/data": {
+        "types": "./dist/scripts/data.d.ts",
+        "import": "./dist/scripts/data.js"
+      },
+      "./scripts/dom": {
+        "types": "./dist/scripts/dom.d.ts",
+        "import": "./dist/scripts/dom.js"
+      },
+      "./scripts/table": {
+        "types": "./dist/scripts/table.d.ts",
+        "import": "./dist/scripts/table.js"
+      }
     }
   },
   "exports": {
@@ -54,7 +66,22 @@
       "import": "./dist/scripts/dashboard.js"
     },
     "./styles/dashboard.css": "./dist/styles/dashboard.css",
-    "./styles/flow.css": "./dist/styles/flow.css"
+    "./styles/flow.css": "./dist/styles/flow.css",
+    "./scripts/data": {
+      "@polygonlabs/source": "./src/scripts/data.ts",
+      "types": "./dist/scripts/data.d.ts",
+      "import": "./dist/scripts/data.js"
+    },
+    "./scripts/dom": {
+      "@polygonlabs/source": "./src/scripts/dom.ts",
+      "types": "./dist/scripts/dom.d.ts",
+      "import": "./dist/scripts/dom.js"
+    },
+    "./scripts/table": {
+      "@polygonlabs/source": "./src/scripts/table.ts",
+      "types": "./dist/scripts/table.d.ts",
+      "import": "./dist/scripts/table.js"
+    }
   },
   "files": [
     "dist",
@@ -74,7 +101,7 @@
   "dependencies": {
     "cytoscape": "^3.30.2",
     "cytoscape-dagre": "^2.5.0",
-    "zod": "^4.3.6"
+    "zod": "^4.6.6"
   },
   "peerDependencies": {
     "astro": "^6.0.0"

@@ -133,7 +133,7 @@ importers:
         specifier: ^2.5.0
         version: 2.5.0(cytoscape@3.35.0)
       zod:
-        specifier: ^4.3.6
+        specifier: ^4.6.6
         version: 4.6.7
     devDependencies:
       '@polygonlabs/apps-team-lint':

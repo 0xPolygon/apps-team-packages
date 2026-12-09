@@ -1,8 +1,12 @@
 // The schema-neutral data a dashboard renders: entities, edges and domains in
-// one shape, produced by a per-registry adapter. The core never learns which
-// registry a model came from, so a second estate only needs an adapter and a
-// DashboardConfig — kinds and facets are open string keys defined by the config.
+// one shape, produced by each site's own adapter from its source data. The core
+// never learns where a model came from, so a new dataset only needs an adapter
+// and a DashboardConfig — kinds and facets are open string keys defined by the
+// config.
 
+// A secondary grouping of entities (a repository, a team, a host…), optional
+// on every entity. The View menu can box entities by it, and url is where its
+// name links to.
 export interface RepoRef {
   id: string;
   url: string;
@@ -15,9 +19,10 @@ export interface Entity {
   // A key into config.kinds.
   kind: string;
   // Finer than a kind, for kinds whose members differ in colour or icon (an
-  // infra resource type, say). A key into the kind's config.subtypes.
+  // resource type, say). A key into the kind's config.subtypes.
   subtype?: string;
   domains: readonly string[];
+  // Optional secondary group (see RepoRef). Entities without one are never boxed.
   repo?: RepoRef;
   // Compound grouping on the canvas and in the rail's browse lists. Entities
   // sharing a group id render inside one container when 2+ are visible.
@@ -27,7 +32,7 @@ export interface Entity {
   summary?: string;
   // What search matches against, lowercased on use. Defaults to the label and id.
   searchText?: string;
-  // Facet id to value, e.g. { criticality: 'T0' }. A value must be one the
+  // Facet id to value, e.g. { size: 'large' }. A value must be one the
   // facet's config lists; an entity the facet does not apply to omits the key.
   facets: Readonly<Record<string, string>>;
   // Excluded from the launchpad's domain-tile counts because the default scope
@@ -61,7 +66,7 @@ export interface Edge {
   // wherever the link is listed, so it cannot be read as an ordinary link.
   caveat?: string;
   role: string;
-  // Edge facet id to value (config.edgeFacets), e.g. { failureMode: 'hard' }.
+  // Edge facet id to value (config.edgeFacets), e.g. { confidence: 'checked' }.
   facets?: Readonly<Record<string, string>>;
   evidence?: readonly EdgeEvidence[];
 }
@@ -117,7 +122,7 @@ export function modelIndex(model: DashboardModel): ModelIndex {
 }
 
 // Prefix of the focus id that stands for a whole group rather than an entity.
-export const GROUP_FOCUS_PREFIX = 'svcgroup:';
+export const GROUP_FOCUS_PREFIX = 'group:';
 
 export function groupIdOf(focusId: string): string | null {
   return focusId.startsWith(GROUP_FOCUS_PREFIX) ? focusId.slice(GROUP_FOCUS_PREFIX.length) : null;
