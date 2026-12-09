@@ -168,7 +168,7 @@ export async function createLogger(options?: CreateLoggerOptions): Promise<Logge
             // module boundaries regardless of how many copies of @polygonlabs/verror
             // are loaded.
             let err: Error = obj['err'];
-            while ((err as unknown as Record<symbol, unknown>)[WERROR_SYMBOL] === true) {
+            while (Reflect.get(err, WERROR_SYMBOL) === true) {
               const cause = VError.cause(err);
               if (cause === null) break;
               err = cause;
