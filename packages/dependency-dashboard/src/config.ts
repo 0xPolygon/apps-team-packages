@@ -609,9 +609,30 @@ export function edgeKindConfig(key: string): EdgeKindConfig | undefined {
 
 // Config and model keys index plain objects (scope rows, facet records). A key
 // of "__proto__", "constructor" or "prototype" would reach Object.prototype
-// instead of an own property, so every write keyed by one skips these.
+// instead of an own property, so the validator rejects them as keys at build
+// time, and a write keyed by a facet id still skips them.
+const PROTOTYPE_KEYS = ['__proto__', 'constructor', 'prototype'];
+
 export function isPrototypeKey(key: string): boolean {
-  return key === '__proto__' || key === 'constructor' || key === 'prototype';
+  return PROTOTYPE_KEYS.includes(key);
+}
+
+// Entity ids may not start with a prefix the dashboard gives its own focus ids:
+// "group:" names a whole group and is read before any entity id, so an entity
+// named that way could never be opened. ("loop:" is not reserved: an entity id
+// wins over a loop reading.)
+const RESERVED_ID_PREFIXES = ['group:'];
+
+function reservedKeyProblems({
+  keys,
+  where
+}: {
+  keys: readonly string[];
+  where: string;
+}): string[] {
+  return keys
+    .filter(isPrototypeKey)
+    .map((k) => `${where}: "${k}" is reserved and cannot be used as a key`);
 }
 
 // Edge kinds with a rail toggle, in config order.
@@ -830,6 +851,26 @@ function collectConfigProblems(config: DashboardConfig): string[] {
     });
   }
 
+  problems.push(
+    ...reservedKeyProblems({ keys: kindKeys, where: 'kinds' }),
+    ...reservedKeyProblems({ keys: edgeKindKeys, where: 'edgeKinds' }),
+    ...reservedKeyProblems({ keys: [...flagKeys], where: 'flags' }),
+    ...reservedKeyProblems({ keys: facets.map((f) => f.id), where: 'facets' }),
+    ...facets.flatMap((f) =>
+      reservedKeyProblems({ keys: f.values.map((v) => v.key), where: `facets.${f.id}.values` })
+    ),
+    ...reservedKeyProblems({
+      keys: (config.edgeFacets ?? []).map((f) => f.id),
+      where: 'edgeFacets'
+    }),
+    ...(config.edgeFacets ?? []).flatMap((f) =>
+      reservedKeyProblems({
+        keys: f.values.map((v) => v.key),
+        where: `edgeFacets.${f.id}.values`
+      })
+    )
+  );
+
   unique({ keys: (config.edgeFacets ?? []).map((f) => f.id), where: 'edgeFacets' });
   for (const facet of config.edgeFacets ?? []) {
     unique({ keys: facet.values.map((v) => v.key), where: `edgeFacets.${facet.id}.values` });
@@ -937,8 +978,13 @@ function collectModelProblems({
     (config.edgeFacets ?? []).map((f) => [f.id, new Set(f.values.map((v) => v.key))])
   );
 
+  problems.push(...reservedKeyProblems({ keys: [...domains], where: 'domains' }));
   for (const entity of model.entities) {
     if (ids.has(entity.id)) problems.push(`entities: duplicate id "${entity.id}"`);
+    for (const prefix of RESERVED_ID_PREFIXES) {
+      if (entity.id.startsWith(prefix))
+        problems.push(`entities: "${entity.id}" starts with the reserved prefix "${prefix}"`);
+    }
     ids.add(entity.id);
     const kind = kinds.get(entity.kind);
     if (!kind) {

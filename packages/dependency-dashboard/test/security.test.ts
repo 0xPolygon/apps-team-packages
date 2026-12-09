@@ -1,16 +1,14 @@
 // Model and config strings reach innerHTML through the renderers' string
 // builders, so a name carrying markup must come out as text, and a config key
-// naming Object.prototype's slots must not let a scope write reach the
-// prototype every object shares.
+// naming Object.prototype's slots must be refused before any scope write could
+// reach the prototype every object shares.
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DashboardConfig, TableRow } from '../src/config.ts';
-import type { Scope } from '../src/scripts/state.ts';
 
 import { setDashboard } from '../src/config.ts';
 import { cssAttrValue } from '../src/scripts/dom.ts';
-import { applyLens } from '../src/scripts/state.ts';
 import { nameColumn, summaryColumn } from '../src/scripts/table.ts';
 import { exampleConfig } from './fixtures/config.ts';
 import { buildExampleModel, entity } from './fixtures/model.ts';
@@ -42,12 +40,12 @@ describe('cssAttrValue', () => {
   });
 });
 
-describe('applyLens', () => {
+describe('setDashboard', () => {
   afterEach(() => {
     Reflect.deleteProperty(Object.prototype, 'polluted');
   });
 
-  it('does not write a facet keyed "__proto__" onto Object.prototype', () => {
+  it('refuses a facet keyed "__proto__" before anything is written', () => {
     const config: DashboardConfig = {
       ...exampleConfig,
       facets: [
@@ -67,18 +65,9 @@ describe('applyLens', () => {
         }
       ]
     };
-    setDashboard({ config, model: buildExampleModel() });
-    const scope: Scope = {
-      types: {},
-      edges: {},
-      domains: {},
-      facets: {},
-      flags: {},
-      edgeFacets: {}
-    };
-    const [lens] = config.lensOrder;
-    if (lens === undefined) throw new Error('fixture config has no lens');
-    applyLens({ scope, lens });
+    expect(() => setDashboard({ config, model: buildExampleModel() })).throw(
+      'facets: "__proto__" is reserved'
+    );
     expect(Reflect.get({}, 'polluted')).equal(undefined);
   });
 });

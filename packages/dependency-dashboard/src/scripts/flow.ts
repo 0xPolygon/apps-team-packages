@@ -448,7 +448,7 @@ function matrixHTML({ matrix }: { matrix: Matrix }): string {
 // direct kinds only beside an actor in focus (message and channel lanes have
 // none), and in the matrix the facet values as the cells they change, because a
 // matrix has no lines to match a line sample against.
-function legendHTML({ matrix, direct }: { matrix: boolean; direct: boolean }): string {
+export function legendHTML({ matrix, direct }: { matrix: boolean; direct: boolean }): string {
   const config = dashboardConfig();
   const flow = config.flow;
   if (!flow) return '';
@@ -475,7 +475,7 @@ function legendHTML({ matrix, direct }: { matrix: boolean; direct: boolean }): s
       : '';
     items.push(
       matrix
-        ? `<span style="--c:#94a3b8"><span class="fm-cell fm-cell--receive fm-cell--${escapeHtml(value.line.pattern)}">C${value.line.mark ? `<span class="fm-mark" style="color:${escapeHtml(value.line.mark.color)}">${escapeHtml(value.line.mark.text)}</span>` : ''}</span>${escapeHtml(value.label)}</span>`
+        ? `<span style="--c:#94a3b8"><span class="fm-cell fm-cell--receive fm-cell--${escapeHtml(value.line.pattern)}">${escapeHtml(cellLetters().receive)}${value.line.mark ? `<span class="fm-mark" style="color:${escapeHtml(value.line.mark.color)}">${escapeHtml(value.line.mark.text)}</span>` : ''}</span>${escapeHtml(value.label)}</span>`
         : `<span><span class="flow-legend-line flow-legend-line--${escapeHtml(value.line.pattern)}"></span>${mark}${escapeHtml(value.label)}</span>`
     );
   }

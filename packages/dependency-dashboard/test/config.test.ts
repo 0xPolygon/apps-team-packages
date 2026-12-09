@@ -32,4 +32,32 @@ describe('validateDashboard', () => {
       `lenses.${key}: unknown kind "no-such-kind"`
     );
   });
+
+  // Catches a value named like an Object.prototype member passing the build and
+  // then being skipped or misread at run time.
+  it('rejects an edge facet value named "prototype"', () => {
+    const [facet, ...rest] = exampleConfig.edgeFacets ?? [];
+    if (!facet) throw new Error('fixture config has no edge facet to break');
+    const broken: DashboardConfig = {
+      ...exampleConfig,
+      edgeFacets: [
+        { ...facet, values: [...facet.values, { key: 'prototype', label: 'p' }] },
+        ...rest
+      ]
+    };
+    expect(() => validateDashboard({ config: broken, model: buildExampleModel() })).throw(
+      `edgeFacets.${facet.id}.values: "prototype" is reserved`
+    );
+  });
+
+  // Catches an entity whose id the group focus reading would shadow.
+  it('rejects an entity id starting with "group:"', () => {
+    const model = buildExampleModel();
+    const [first] = model.entities;
+    if (!first) throw new Error('fixture model has no entity');
+    const broken = { ...model, entities: [...model.entities, { ...first, id: 'group:pair' }] };
+    expect(() => validateDashboard({ config: exampleConfig, model: broken })).throw(
+      'entities: "group:pair" starts with the reserved prefix "group:"'
+    );
+  });
 });
