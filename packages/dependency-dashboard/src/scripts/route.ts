@@ -1,0 +1,296 @@
+// URL ⇄ view codec. The hash is the dashboard's only persistence, and a pasted
+// link must reproduce the sender's exact view — so every scope-rail checkbox,
+// the Table | Graph renderer and every View-menu option are written on EVERY
+// history update, not just the ones that differ from the defaults. Encoding
+// deviations would be shorter, but a link minted under one default set would
+// silently mean something else the day a default changes.
+//
+//   #/                                                  launchpad
+//   #/e/<id>?y=…&o=…&t=…&e=…&d=…&<site params>…          focus view
+//   #/g?v=table|graph&y=…&o=…&t=…&e=…&d=…&<site params>… scoped view
+//
+// View params:
+//
+//   v  renderer       table | graph     (scoped views only — focus is always graph)
+//                     flow              (config.flow only: scoped AND focus views)
+//   f  flow shape     lanes | matrix    (flow only, and only when the user chose one)
+//   r  link table     1                 (only while the review chip's table is open)
+//   y  canvas layout  dagre | cose
+//   o  View-menu toggles that are ON   hideIsolated, groupBySecondary, showOverlay
+//
+// The View menu is canvas-only, but its params ride along on table views too so
+// that switching the recipient to Graph shows the sender's canvas.
+//
+// Scope params — each lists the ON rows of one rail section, comma-separated:
+//
+//   t  type rows      the config's kind keys
+//   e  edge kinds     the toggleable edge kinds   (always-on kinds are not listed)
+//   d  domains
+//   …  one param per scope facet (config.facets[].rail.urlParam), listing its ON values
+//   …  one param for the flags (config.flags.urlParam), listing the ON flags
+//   …  one param per rail edge facet (config.edgeFacets[].rail.urlParam), listing its ON values
+//
+// Each config names its own facet and flag params (single letters keep links
+// short); a config without facets or flags simply has none.
+//
+// A PRESENT-but-empty list param (`t=`, `o=`) means everything in it is off; an
+// ABSENT param means "not specified" and keeps the default, so a link minted
+// before a config added a param still opens. Unknown tokens are dropped, not
+// fatal.
+
+import type { LayoutName, Scope } from './state.ts';
+
+import {
+  dashboardConfig,
+  domainKeys,
+  isPrototypeKey,
+  railEdgeFacets,
+  reviewFacet,
+  scopeFacets,
+  toggleEdgeKinds,
+  typeRowKeys
+} from '../config.ts';
+import { defaultScope } from './state.ts';
+
+// How a SCOPED (non-focus) view renders: as an inventory table or as the
+// guarded topology canvas. Focus views are always graph — the 1-hop
+// neighbourhood is topology by definition.
+// 'flow' exists only for a config with a flow block: lanes and a matrix, unfocused.
+export type ScopedRenderer = 'table' | 'graph' | 'flow';
+
+// How a flow view is drawn. 'auto' lets the size of the thing in focus decide.
+export type FlowShape = 'auto' | 'lanes' | 'matrix';
+
+export interface ViewOptions {
+  layout: LayoutName;
+  hideIsolated: boolean;
+  groupBySecondary: boolean;
+  showOverlay: boolean;
+}
+
+export type Route =
+  | { kind: 'launchpad' }
+  // `flow` is present only when the focus opens in the flow renderer (v=flow), so
+  // a graph focus route carries no flow field at all.
+  | {
+      kind: 'entity';
+      id: string;
+      scope: Scope;
+      options: ViewOptions;
+      flow?: { shape: FlowShape };
+      // Present only while the link table behind the review chip is open over the
+      // view (r=1), so a link to the worklist opens the worklist.
+      links?: true;
+    }
+  | {
+      kind: 'scoped';
+      renderer: ScopedRenderer;
+      scope: Scope;
+      options: ViewOptions;
+      // Only for the flow renderer, and only when the user overrode the shape.
+      flow?: { shape: FlowShape };
+      links?: true;
+    };
+
+// Focus views default to hierarchical — the 1-hop neighbourhood is a directed
+// tree and LR rank order makes consumer→provider reading obvious — while scoped
+// views default to force. These mirror the defaults dashboard.ts applies when
+// entering each view interactively, so a link without view params opens the
+// same way a click would.
+export function defaultViewOptions({ kind }: { kind: 'entity' | 'scoped' }): ViewOptions {
+  return {
+    layout:
+      kind === 'entity'
+        ? (dashboardConfig().view?.focusLayout ?? 'dagre')
+        : (dashboardConfig().view?.scopedLayout ?? 'cose'),
+    hideIsolated: true,
+    groupBySecondary: false,
+    showOverlay: false
+  };
+}
+
+const LAYOUTS: LayoutName[] = ['dagre', 'cose'];
+const TOGGLE_KEYS: (keyof Omit<ViewOptions, 'layout'>)[] = [
+  'hideIsolated',
+  'groupBySecondary',
+  'showOverlay'
+];
+function edgeKeys(): string[] {
+  return toggleEdgeKinds().map((k) => k.key);
+}
+
+function flagKeys(): string[] {
+  return (dashboardConfig().flags?.items ?? []).map((i) => i.key);
+}
+
+function onKeys({
+  record,
+  keys
+}: {
+  record: Record<string, boolean>;
+  keys: readonly string[];
+}): string {
+  return keys.filter((k) => record[k]).join(',');
+}
+
+function applyList({
+  record,
+  keys,
+  value
+}: {
+  record: Record<string, boolean>;
+  keys: readonly string[];
+  value: string | null;
+}): void {
+  if (value === null) return;
+  const on = new Set(value.split(','));
+  for (const k of keys) record[k] = on.has(k);
+}
+
+// Built by hand rather than via URLSearchParams.toString(), which would
+// percent-encode every comma (`t=a%2Cb`), so the link stays readable. List
+// tokens are config and model keys written unencoded, so keys should keep to
+// letters, digits and dashes.
+function viewQuery(options: ViewOptions): string {
+  return `y=${options.layout}&o=${TOGGLE_KEYS.filter((k) => options[k]).join(',')}`;
+}
+
+function scopeQuery(scope: Scope): string {
+  const parts = [
+    `t=${onKeys({ record: scope.types, keys: typeRowKeys() })}`,
+    `e=${onKeys({ record: scope.edges, keys: edgeKeys() })}`,
+    `d=${onKeys({ record: scope.domains, keys: domainKeys() })}`
+  ];
+  for (const facet of scopeFacets()) {
+    const keys = facet.values.map((v) => v.key);
+    parts.push(`${facet.rail.urlParam}=${onKeys({ record: scope.facets[facet.id] ?? {}, keys })}`);
+  }
+  const flags = dashboardConfig().flags;
+  if (flags) parts.push(`${flags.urlParam}=${onKeys({ record: scope.flags, keys: flagKeys() })}`);
+  for (const facet of railEdgeFacets()) {
+    const keys = facet.values.map((v) => v.key);
+    parts.push(
+      `${facet.rail.urlParam}=${onKeys({ record: scope.edgeFacets[facet.id] ?? {}, keys })}`
+    );
+  }
+  return parts.join('&');
+}
+
+function optionsFromParams({
+  params,
+  kind
+}: {
+  params: URLSearchParams;
+  kind: 'entity' | 'scoped';
+}): ViewOptions {
+  const options = defaultViewOptions({ kind });
+  const layout = LAYOUTS.find((l) => l === params.get('y'));
+  if (layout) options.layout = layout;
+  const toggles = params.get('o');
+  if (toggles !== null) {
+    const on = new Set(toggles.split(','));
+    for (const k of TOGGLE_KEYS) options[k] = on.has(k);
+  }
+  return options;
+}
+
+function scopeFromParams(params: URLSearchParams): Scope {
+  const scope = defaultScope();
+  applyList({ record: scope.types, keys: typeRowKeys(), value: params.get('t') });
+  applyList({ record: scope.edges, keys: edgeKeys(), value: params.get('e') });
+  applyList({ record: scope.domains, keys: domainKeys(), value: params.get('d') });
+  for (const facet of scopeFacets()) {
+    if (isPrototypeKey(facet.id)) continue;
+    applyList({
+      record: (scope.facets[facet.id] ??= {}),
+      keys: facet.values.map((v) => v.key),
+      value: params.get(facet.rail.urlParam)
+    });
+  }
+  const flags = dashboardConfig().flags;
+  if (flags)
+    applyList({ record: scope.flags, keys: flagKeys(), value: params.get(flags.urlParam) });
+  for (const facet of railEdgeFacets()) {
+    if (isPrototypeKey(facet.id)) continue;
+    applyList({
+      record: (scope.edgeFacets[facet.id] ??= {}),
+      keys: facet.values.map((v) => v.key),
+      value: params.get(facet.rail.urlParam)
+    });
+  }
+  return scope;
+}
+
+const FLOW_SHAPES: FlowShape[] = ['lanes', 'matrix'];
+
+// `f` is written only when the user chose a shape, so an untouched flow link
+// keeps following the size rule as the data changes.
+function shapeQuery(flow: { shape: FlowShape } | undefined): string {
+  return flow && flow.shape !== 'auto' ? `&f=${flow.shape}` : '';
+}
+
+function flowFromParams(params: URLSearchParams): { shape: FlowShape } {
+  return { shape: FLOW_SHAPES.find((s) => s === params.get('f')) ?? 'auto' };
+}
+
+export function routeToHash(route: Route): string {
+  if (route.kind === 'launchpad') return '#/';
+  const query = `${viewQuery(route.options)}&${scopeQuery(route.scope)}${route.links ? '&r=1' : ''}`;
+  if (route.kind === 'entity') {
+    const flow = route.flow ? `v=flow${shapeQuery(route.flow)}&` : '';
+    return `#/e/${encodeURIComponent(route.id)}?${flow}${query}`;
+  }
+  return `#/g?v=${route.renderer}${shapeQuery(route.flow)}&${query}`;
+}
+
+export function parseRoute(hash: string): Route {
+  const queryIdx = hash.indexOf('?');
+  const path = queryIdx === -1 ? hash : hash.slice(0, queryIdx);
+  const params = new URLSearchParams(queryIdx === -1 ? '' : hash.slice(queryIdx + 1));
+
+  // A flow link opened on a site without the flow renderer falls back to the
+  // graph or table, so `v=flow` can never select a renderer the page lacks.
+  const wantsFlow = params.get('v') === 'flow' && dashboardConfig().flow !== undefined;
+
+  // The link table exists only where a link facet value is marked for review.
+  const links: { links?: true } =
+    params.get('r') === '1' && reviewFacet(dashboardConfig()) !== undefined ? { links: true } : {};
+
+  const entityMatch = /^#\/e\/(.+)$/.exec(path);
+  if (entityMatch?.[1]) {
+    // A link cut inside an escape ("%E2%8") cannot be decoded; it opens the
+    // launchpad rather than failing the page at start-up.
+    let id: string;
+    try {
+      id = decodeURIComponent(entityMatch[1]);
+    } catch {
+      return { kind: 'launchpad' };
+    }
+    return {
+      kind: 'entity',
+      id,
+      scope: scopeFromParams(params),
+      options: optionsFromParams({ params, kind: 'entity' }),
+      ...(wantsFlow ? { flow: flowFromParams(params) } : {}),
+      ...links
+    };
+  }
+
+  // Absent `v` means table, the scoped default.
+  const renderer: ScopedRenderer = wantsFlow
+    ? 'flow'
+    : params.get('v') === 'graph'
+      ? 'graph'
+      : 'table';
+  const shape = wantsFlow ? flowFromParams(params) : undefined;
+  const scoped = (scope: Scope): Route => ({
+    kind: 'scoped',
+    renderer,
+    scope,
+    options: optionsFromParams({ params, kind: 'scoped' }),
+    ...(shape && shape.shape !== 'auto' ? { flow: shape } : {}),
+    ...links
+  });
+  if (path === '#/g') return scoped(scopeFromParams(params));
+  return { kind: 'launchpad' };
+}

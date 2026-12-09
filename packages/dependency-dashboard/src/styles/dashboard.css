@@ -1,0 +1,1946 @@
+/* ── Variables ─────────────────────────────────────────────────────────────── */
+:root {
+  --bg-void: #070c17;
+  --bg-surface: #0c1424;
+  --bg-elevated: #111e35;
+  --bg-glass: rgba(8, 14, 28, 0.92);
+
+  --border-faint: rgba(255, 255, 255, 0.04);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.2);
+
+  --text-primary: #e8edf5;
+  --text-secondary: #7a8fac;
+  --text-muted: #3a4f6a;
+
+  --accent: #7c3aed;
+  --accent-mid: #9d6bfa;
+  --accent-bright: #c4b5fd;
+  --accent-cyan: #06b6d4;
+
+  --font-ui: 'Syne', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 100px;
+}
+
+/* ── Reset ──────────────────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── Base ───────────────────────────────────────────────────────────────────── */
+body {
+  font-family: var(--font-ui);
+  background: var(--bg-void);
+  color: var(--text-primary);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+button {
+  font-family: var(--font-ui);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-mid);
+  outline-offset: 2px;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────────── */
+header {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+/* Purple → indigo → cyan gradient top accent line */
+header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #7c3aed 0%, #4f46e5 40%, #06b6d4 100%);
+}
+
+/* On the launchpad the header is just the brand — every graph-view control
+   stays hidden so state 0 reads as a clean router. */
+body[data-view='launchpad'] .graph-only {
+  display: none;
+}
+
+/* ── Brand mark (a button — returns to the launchpad) ───────────────────────── */
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+}
+
+.brand-hex {
+  width: 22px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brand-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.brand-subtitle {
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+
+/* ── Controls row ───────────────────────────────────────────────────────────── */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Search */
+.search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 9px;
+  color: var(--text-muted);
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.search-box {
+  background: var(--bg-void);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 5px 10px 5px 30px;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  width: 240px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.search-box:focus {
+  outline: none;
+  border-color: rgba(124, 58, 237, 0.55);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+}
+
+.search-box::placeholder {
+  color: var(--text-muted);
+}
+
+.search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 320px;
+  max-height: 340px;
+  overflow-y: auto;
+  background: #111e35;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  z-index: 200;
+}
+
+.search-result-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.search-result-item:hover,
+.search-result-item.keyboard-active {
+  background: rgba(124, 58, 237, 0.12);
+}
+
+.search-result-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.search-result-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.search-result-dot.shape-diamond {
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.search-result-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-result-name {
+  font-size: 12px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-result-id {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-result-type {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  padding: 2px 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+  opacity: 0.8;
+  color: var(--text-primary);
+}
+
+.search-result-empty {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* Segmented layout control */
+.btn-group {
+  display: flex;
+  background: var(--bg-void);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 2px;
+  gap: 1px;
+}
+
+.layout-btn {
+  background: transparent;
+  border: none;
+  border-radius: calc(var(--radius-md) - 2px);
+  padding: 4px 11px;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+  white-space: nowrap;
+}
+
+.layout-btn:hover {
+  color: var(--text-primary);
+}
+
+.layout-btn.active {
+  background: rgba(124, 58, 237, 0.22);
+  color: var(--accent-bright);
+}
+
+/* Small bordered button (Fit, View, Start) */
+.fit-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-void);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 5px 11px;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.fit-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.fit-btn:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+/* ── View options popover ───────────────────────────────────────────────────── */
+.view-options {
+  position: relative;
+}
+
+.view-options-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 300;
+  min-width: 200px;
+}
+
+.view-options-menu[hidden] {
+  display: none;
+}
+
+/* ── Header popovers (the legend and the notes) — always visible (launchpad +
+   graph view), unlike .view-options which is graph-only. Same popover shape as
+   .view-options-menu but its own class so its always-on positioning never
+   gets tangled with the graph-only toggle logic. ── */
+.header-popover {
+  position: relative;
+}
+
+.header-popover-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  /* Anchored to the trigger's right edge, not left: the header's flex layout
+     (space-between with .controls hidden on the launchpad) can place the
+     trigger near the right edge of the viewport, and a left-anchored popover
+     at min-width:320px would run off-screen there. Opening leftward from the
+     button keeps it on-screen regardless of where the trigger ends up. */
+  right: 0;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 300;
+  min-width: 320px;
+  max-width: 380px;
+}
+
+.header-popover-panel[hidden] {
+  display: none;
+}
+
+.menu-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: -6px;
+}
+
+.menu-fit {
+  justify-content: center;
+}
+
+/* Toggle switch */
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.toggle-label input[type='checkbox'] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-track {
+  display: flex;
+  align-items: center;
+  width: 30px;
+  height: 17px;
+  background: var(--bg-void);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.toggle-thumb {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: var(--text-muted);
+  border-radius: 50%;
+  left: 2px;
+  transition:
+    transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    background 0.2s;
+}
+
+.toggle-label input:checked ~ .toggle-track {
+  background: rgba(124, 58, 237, 0.2);
+  border-color: rgba(124, 58, 237, 0.5);
+}
+
+.toggle-label input:checked ~ .toggle-track .toggle-thumb {
+  transform: translateX(13px);
+  background: var(--accent-mid);
+}
+
+.toggle-label input:focus-visible ~ .toggle-track {
+  outline: 2px solid var(--accent-mid);
+  outline-offset: 2px;
+}
+
+.toggle-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* ── Main layout ────────────────────────────────────────────────────────────── */
+main {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ── Launchpad (state 0) ────────────────────────────────────────────────────── */
+#launchpad {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  /* Same dot grid as the canvas — one continuous world */
+  background-image: radial-gradient(rgba(124, 58, 237, 0.09) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 14px 14px;
+}
+
+#launchpad[hidden] {
+  display: none;
+}
+
+.lp-inner {
+  width: min(680px, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(28px, 8vh, 88px) 0 48px;
+}
+
+#launchpad-title {
+  font-size: clamp(22px, 3.2vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.lp-subtitle {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.lp-search {
+  margin-top: 28px;
+  width: min(520px, 100%);
+}
+
+.lp-search-box {
+  width: 100%;
+  font-size: 14px;
+  padding: 11px 14px 11px 36px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.lp-search .search-icon {
+  left: 13px;
+  width: 15px;
+  height: 15px;
+}
+
+.lp-search-results {
+  width: 100%;
+}
+
+.lp-search-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--accent-bright);
+  background: rgba(124, 58, 237, 0.12);
+  border: 1px solid rgba(124, 58, 237, 0.3);
+  border-radius: var(--radius-pill);
+  padding: 5px 14px;
+}
+
+.lp-cards {
+  margin-top: 36px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+
+@media (max-width: 560px) {
+  .lp-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lp-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    transform 0.15s;
+}
+
+.lp-card:hover {
+  border-color: rgba(124, 58, 237, 0.45);
+  background: var(--bg-elevated);
+  transform: translateY(-1px);
+}
+
+.lp-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.lp-card-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.lp-domains-title {
+  margin-top: 36px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.lp-domains {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.lp-domain {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 7px 14px;
+  font-size: 12px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.lp-domain:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+
+.lp-domain-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.lp-domain-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* ── Graph view layout (state 1) ────────────────────────────────────────────── */
+#graph-view {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+#graph-view[hidden] {
+  display: none;
+}
+
+#canvas-wrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ── Scope rail ─────────────────────────────────────────────────────────────── */
+#scope-rail {
+  width: 232px;
+  min-width: 232px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-subtle);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+}
+
+#scope-rail.collapsed {
+  width: 34px;
+  min-width: 34px;
+  align-items: center;
+  padding-top: 8px;
+}
+
+.rail-expand,
+.rail-collapse {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.rail-expand:hover,
+.rail-collapse:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
+.rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 6px;
+}
+
+.rail-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Lens macros — labelled shortcuts into rail state */
+.rail-lenses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 12px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.lens-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 3px 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.lens-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.lens-btn.is-active {
+  background: rgba(124, 58, 237, 0.22);
+  border-color: rgba(124, 58, 237, 0.5);
+  color: var(--accent-bright);
+}
+
+/* Rail sections */
+.rail-section {
+  padding: 8px 0 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.rail-section:last-child {
+  border-bottom: none;
+}
+
+.rail-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 12px 6px;
+  color: var(--text-muted);
+}
+
+.rail-sec-head:hover .rail-sec-title,
+.rail-sec-head:hover .rail-sec-chevron {
+  color: var(--text-secondary);
+}
+
+.rail-sec-title {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.rail-sec-hint {
+  margin-left: auto;
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.rail-sec-head:hover .rail-sec-hint,
+.rail-sec-head:focus-visible .rail-sec-hint {
+  opacity: 0.8;
+}
+
+.rail-sec-chevron {
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+.rail-sec-fixed-title {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 4px 12px 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Info icon — a hoverable/focusable "what does this mean" affordance. Used
+   inline next to a rail section heading (native title tooltip) and as the
+   trigger for the header's legend popover. Not uppercase/tracked
+   like its parent heading — it's a glyph, not a label. */
+.info-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.06);
+  cursor: help;
+}
+
+.info-icon:hover,
+.info-icon:focus-visible {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Rows: checkbox + glyph (legend) + label + live count */
+.rail-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background 0.1s,
+    color 0.1s;
+}
+
+.rail-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+}
+
+.rail-row input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+/* Unchecked rows read as "off" at a glance */
+.rail-row:has(input:not(:checked)) {
+  opacity: 0.45;
+}
+
+.rail-row-fixed {
+  cursor: default;
+  /* Aligns an always-on edge-kind row with checkbox rows */
+  padding-left: 33px;
+}
+
+.rail-row-fixed:hover {
+  background: none;
+  color: var(--text-secondary);
+}
+
+.rail-glyphs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: 26px;
+  flex-shrink: 0;
+  justify-content: center;
+}
+
+.rail-row-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rail-always {
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+.rail-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  cursor: help;
+}
+
+/* Model-wide constant totals (edge kinds, domain tags) — visually distinct
+   from the live per-class counts above, which shift with domain selection. */
+.rail-count-total {
+  font-style: italic;
+  opacity: 0.75;
+}
+
+/* Glyphs — the same encoding the canvas uses */
+.glyph {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.glyph-ellipse {
+  width: 14px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.glyph-roundrect {
+  width: 14px;
+  height: 8px;
+  border-radius: 3px;
+}
+
+.glyph-hex {
+  width: 11px;
+  height: 11px;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+}
+
+.glyph-dim {
+  opacity: 0.55;
+}
+
+.glyph-diamond {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.glyph-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.glyph-group {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  border: 1.5px dashed;
+  background: transparent;
+}
+
+/* Edge legend line. The border-top (style/width) and opacity are set inline
+   per kind by edgeLegendGlyph(), derived from EDGE_KIND_VISUAL — the same map
+   that drives the canvas edge styles — so the legend and canvas can't drift.
+   Only the shared box dimensions live here. */
+.glyph-line {
+  width: 18px;
+  height: 0;
+  border-top: 2px solid #2d4a72;
+}
+
+/* Browsable entity lists under section headers */
+.rail-browse {
+  padding: 2px 0 4px;
+}
+
+/* Domain-restriction note above a filtered browse list, with its escape */
+.rail-browse-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px 5px 14px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.rail-show-all {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 1px 8px;
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.rail-show-all:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
+.rail-entity-list {
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+  border-left: 2px solid var(--border-faint);
+  margin-left: 14px;
+}
+
+.rail-entity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 12px 4px 10px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  text-align: left;
+  transition:
+    background 0.1s,
+    color 0.1s;
+}
+
+.rail-entity:hover {
+  background: rgba(124, 58, 237, 0.1);
+  color: var(--text-primary);
+}
+
+.rail-entity-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Graph canvas ───────────────────────────────────────────────────────────── */
+#cy {
+  position: absolute;
+  inset: 0;
+  background-color: var(--bg-void);
+  /* Subtle dot grid — circuit board / network map feel */
+  background-image: radial-gradient(rgba(124, 58, 237, 0.09) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 14px 14px;
+  overflow: hidden;
+}
+
+#cy.canvas-blocked {
+  visibility: hidden;
+}
+
+/* Vignette overlay — softens canvas edges */
+#canvas-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 92% 92% at center,
+    transparent 48%,
+    rgba(7, 12, 23, 0.6) 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ── Canvas overlays (guardrail interstitial, empty state) ──────────────────── */
+.canvas-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+  background-image: radial-gradient(rgba(124, 58, 237, 0.09) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 14px 14px;
+}
+
+.canvas-overlay[hidden] {
+  display: none;
+}
+
+.overlay-box {
+  max-width: 440px;
+  text-align: center;
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: 28px 32px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+}
+
+.overlay-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.overlay-title strong {
+  color: var(--accent-bright);
+}
+
+.overlay-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.guardrail-domains {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.guardrail-domain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.guardrail-domain:hover {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.overlay-actions {
+  margin-top: 18px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.overlay-btn {
+  background: rgba(124, 58, 237, 0.18);
+  border: 1px solid rgba(124, 58, 237, 0.32);
+  border-radius: var(--radius-pill);
+  padding: 6px 16px;
+  color: var(--accent-bright);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.overlay-btn:hover {
+  background: rgba(124, 58, 237, 0.3);
+  border-color: rgba(124, 58, 237, 0.5);
+  color: var(--text-primary);
+}
+
+.overlay-btn--ghost {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--border-default);
+  color: var(--text-secondary);
+}
+
+.overlay-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--border-strong);
+}
+
+/* ── Table renderer (inventory sibling of the canvas) ───────────────────────── */
+#table-view {
+  position: absolute;
+  inset: 0;
+  z-index: 2; /* above the canvas vignette */
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(rgba(124, 58, 237, 0.09) 1px, transparent 1px) 14px 14px / 28px 28px,
+    var(--bg-void);
+  padding: 18px 22px;
+  gap: 12px;
+}
+
+#table-view[hidden] {
+  display: none;
+}
+
+.tbl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.tbl-filter-wrap {
+  width: min(340px, 50%);
+}
+
+.tbl-filter {
+  width: 100%;
+}
+
+.tbl-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.tbl-scroll {
+  flex: 1;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+}
+
+.entity-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.entity-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-default);
+  text-align: left;
+  padding: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Non-sortable headers need the padding the sort button otherwise provides */
+.entity-table thead th:not([data-sort-col]) {
+  padding: 9px 14px;
+}
+
+.tbl-sort {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 9px 14px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  transition: color 0.15s;
+}
+
+.tbl-sort:hover {
+  color: var(--text-primary);
+}
+
+th[aria-sort='ascending'] .tbl-sort,
+th[aria-sort='descending'] .tbl-sort {
+  color: var(--accent-bright);
+}
+
+.tbl-sort-arrow {
+  font-size: 8px;
+}
+
+/* Rank badge for a secondary/tertiary sort level (shift-click) — a small
+   numeral so "this column is also part of the sort, at this priority" reads
+   at a glance without competing with the primary column's bigger arrow. */
+.tbl-sort-rank {
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--accent-bright);
+  vertical-align: super;
+}
+
+.tbl-sort-rank:empty {
+  display: none;
+}
+
+.entity-table tbody td {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border-faint);
+  color: var(--text-secondary);
+  vertical-align: middle;
+  line-height: 1.45;
+  /* Every cell is a single line: with many columns a wrapping cell would make
+     rows several lines tall and hard to scan. nowrap + ellipsis keeps every
+     row one line tall; the wide cells carry a title tooltip so nothing is
+     lost. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tbl-row {
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.tbl-row:hover {
+  background: rgba(124, 58, 237, 0.08);
+}
+
+.tbl-row:hover .tbl-name-text {
+  color: var(--accent-bright);
+}
+
+.col-name {
+  white-space: nowrap;
+}
+
+/* The name button is the row's accessible activation target */
+.tbl-name-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.tbl-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  flex-shrink: 0;
+}
+
+.col-category {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+/* One-line clamp wrappers for the wide cells. The max-width lives here (not on
+   the td) because table-layout:auto ignores max-width on cells; the inner
+   block honours it and truncates with an ellipsis. */
+.tbl-clamp {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Shared flex wrapper for domain pills (table cell + inspect panel). The gap
+   separates pills both visually and in the text layer — copy-paste and screen
+   readers read "alpha beta", not the mashed "alphabeta"
+   that per-chip margins on inline spans produced. */
+.domain-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tbl-clamp-summary {
+  max-width: 360px;
+}
+
+.col-summary {
+  max-width: 420px;
+}
+
+.col-num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.tbl-conn-sep {
+  color: var(--text-muted);
+  margin: 0 3px;
+}
+
+.tbl-blast {
+  color: var(--accent-bright);
+  font-weight: 600;
+}
+
+.tbl-empty {
+  text-align: center;
+  padding: 28px 14px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* Launchpad blast-radius leaderboard — same table component, hero context.
+   Wider than the hero column (it carries five columns); lp-inner centres it. */
+#blast-leaderboard {
+  width: min(920px, 92vw);
+  flex-shrink: 0;
+  margin-top: 30px;
+}
+
+#blast-leaderboard[hidden] {
+  display: none;
+}
+
+.lp-blast-sub {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.lp-blast-table {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lp-blast-table .tbl-scroll {
+  max-height: 380px;
+}
+
+/* ── Edge tooltip ───────────────────────────────────────────────────────────── */
+#edge-tooltip {
+  position: fixed;
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 7px 11px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+  pointer-events: none;
+  display: none;
+  max-width: 260px;
+  z-index: 100;
+  line-height: 1.5;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* ── Detail (inspect) panel ─────────────────────────────────────────────────── */
+#detail-panel {
+  width: 340px;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-subtle);
+  padding: 20px 18px;
+  overflow-y: auto;
+  flex-shrink: 0;
+  display: none;
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-subtle) transparent;
+}
+
+/* Purple accent bar at top of panel */
+#detail-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent) 0%, #4f46e5 60%, var(--accent-cyan) 100%);
+}
+
+#detail-panel.visible {
+  display: block;
+  animation: slideInPanel 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes slideInPanel {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+#detail-panel::-webkit-scrollbar {
+  width: 4px;
+}
+
+#detail-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#detail-panel::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 2px;
+}
+
+/* Close button */
+.detail-close {
+  position: absolute;
+  top: 16px;
+  right: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.detail-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.detail-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+
+/* Node type badge */
+.detail-type {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(124, 58, 237, 0.12);
+  color: var(--accent-mid);
+  border: 1px solid rgba(124, 58, 237, 0.22);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+}
+
+.detail-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 3px;
+  line-height: 1.3;
+  padding-right: 32px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.detail-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 5px;
+  align-items: baseline;
+}
+
+.detail-meta strong {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  min-width: 64px;
+  flex-shrink: 0;
+}
+
+.detail-domains {
+  /* flex/wrap/gap come from the shared .domain-chips class on this element */
+  margin-top: 10px;
+}
+
+.domain-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  color: rgba(255, 255, 255, 0.85);
+  letter-spacing: 0.03em;
+}
+
+/* ── Detail sections ────────────────────────────────────────────────────────── */
+.detail-section {
+  margin-top: 18px;
+  border-top: 1px solid var(--border-faint);
+  padding-top: 14px;
+}
+
+.detail-section h4 {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Extending line after section headers */
+.detail-section h4::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-faint);
+}
+
+/* Scope-reconciliation notice: full-model section counts vs the scoped
+   canvas. Amber (informational, like the edge-kind badges) — not an error. */
+.conn-scope-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  color: #fbbf24;
+  margin: -4px 0 9px;
+}
+
+.conn-show-hidden {
+  background: rgba(180, 83, 9, 0.15);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  border-radius: var(--radius-pill);
+  padding: 1px 9px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  color: #fbbf24;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.conn-show-hidden:hover {
+  background: rgba(180, 83, 9, 0.3);
+  border-color: rgba(217, 119, 6, 0.6);
+}
+
+/* ── Connection list (each item is a navigation button) ─────────────────────── */
+.conn-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.conn-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  text-align: left;
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.conn-item:hover {
+  background: rgba(124, 58, 237, 0.1);
+  border-color: rgba(124, 58, 237, 0.2);
+}
+
+.conn-target {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+
+.conn-item:hover .conn-target {
+  color: var(--accent-bright);
+}
+
+.conn-role {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+
+.conn-badge {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+}
+
+/* Edge-kind badge — muted amber so a link of a non-default kind reads as
+   informational, set apart from the default kind */
+.conn-badge-kind {
+  background: rgba(180, 83, 9, 0.15);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  color: #fbbf24;
+}
+
+/* Indirect-edge chip + via row (Edge.via). The same colour the canvas uses for
+   via edges (EDGE_VIA_COLOR), so the panel and canvas read as one encoding.
+   The chip flags the edge as indirect; the via row names the entities it
+   routes through. */
+.conn-badge-indirect {
+  background: rgba(13, 148, 136, 0.16);
+  border: 1px solid rgba(13, 148, 136, 0.5);
+  color: #5eead4;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.conn-via {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #2dd4bf;
+}
+
+.conn-via-node {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(13, 148, 136, 0.12);
+  border: 1px solid rgba(13, 148, 136, 0.3);
+  color: #5eead4;
+}
+
+/* Icon before a connection target name (its kind's or subtype's icon) */
+.conn-node-icon {
+  width: 13px;
+  height: 13px;
+  vertical-align: middle;
+  margin-right: 5px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+/* Tiny inline icon within a badge row (inlineIcon's default class) */
+.conn-inline-icon {
+  width: 11px;
+  height: 11px;
+  vertical-align: middle;
+  margin-right: 3px;
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+/* ── Focus banner ───────────────────────────────────────────────────────────── */
+#focus-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(124, 58, 237, 0.35);
+  border-radius: var(--radius-pill);
+  padding: 7px 8px 7px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 50;
+  white-space: nowrap;
+  max-width: calc(100% - 48px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow:
+    0 0 0 1px rgba(124, 58, 237, 0.12),
+    0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+#focus-banner[hidden] {
+  display: none;
+}
+
+.focus-sep {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin: 0 2px;
+}
+
+.focus-current {
+  color: var(--accent-bright);
+  font-weight: 700;
+  font-size: 12px;
+  margin-right: 8px;
+}
+
+.focus-back-btn {
+  font-size: 14px;
+  padding: 3px 9px;
+  margin-right: 4px;
+  letter-spacing: -0.02em;
+}
+
+.focus-nav-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-pill);
+  padding: 3px 10px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.focus-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+}
+
+/* Hidden-neighbours badge — same amber scope-honesty language as the panel
+   notice; the canvas must never silently under-draw a focus neighbourhood. */
+.focus-hidden-btn {
+  background: rgba(180, 83, 9, 0.15);
+  border-color: rgba(217, 119, 6, 0.35);
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.focus-hidden-btn:hover {
+  background: rgba(180, 83, 9, 0.3);
+  border-color: rgba(217, 119, 6, 0.6);
+  color: #fcd34d;
+}
+
+.focus-nav-btn--clear {
+  background: rgba(124, 58, 237, 0.18);
+  border: 1px solid rgba(124, 58, 237, 0.32);
+  border-radius: var(--radius-pill);
+  padding: 3px 12px;
+  color: var(--accent-bright);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.focus-nav-btn--clear:hover {
+  background: rgba(124, 58, 237, 0.3);
+  border-color: rgba(124, 58, 237, 0.5);
+  color: var(--text-primary);
+}
