@@ -136,7 +136,7 @@ export class RegistryRouter<
     handlers: H & { [K in Exclude<keyof H, SchemeNames>]: never }
   ): RegistryRouter<Ops, SchemeNames, H, Implemented> {
     this.authHandlers = handlers as Record<string, AuthHandler>;
-    return this as unknown as RegistryRouter<Ops, SchemeNames, H, Implemented>;
+    return this as RegistryRouter<Ops, SchemeNames, H, Implemented>;
   }
 
   /**
@@ -168,12 +168,7 @@ export class RegistryRouter<
     handlers: H & { [K in Exclude<keyof H, keyof Ops>]: never }
   ): RegistryRouter<Ops, SchemeNames, AuthMap, Implemented | (keyof H & keyof Ops)> {
     Object.assign(this.handlers, handlers);
-    return this as unknown as RegistryRouter<
-      Ops,
-      SchemeNames,
-      AuthMap,
-      Implemented | (keyof H & keyof Ops)
-    >;
+    return this as RegistryRouter<Ops, SchemeNames, AuthMap, Implemented | (keyof H & keyof Ops)>;
   }
 
   /**
@@ -203,15 +198,17 @@ export class RegistryRouter<
       : MissingHandlersError<Exclude<keyof Ops, Implemented>>
   ): RouterType {
     // The `this:` annotation gates the call at compile time. Inside the
-    // function body, `this` is widened back to the concrete router (the
-    // type-only guard doesn't change the runtime).
-    const self = this as unknown as RegistryRouter<Ops, SchemeNames, AuthMap, Implemented>;
-    const handlers = self.handlers;
-    const authHandlers = self.authHandlers ?? {};
+    // function body the guard narrows `this` back to a router; it only
+    // fails for a receiver bound by hand (`toExpress.call(other)`).
+    if (!(this instanceof RegistryRouter)) {
+      throw new Error('RegistryRouter: toExpress() must be called on a RegistryRouter');
+    }
+    const handlers = this.handlers;
+    const authHandlers = this.authHandlers ?? {};
 
     const router = Router();
 
-    for (const op of listRegistryOperations(self.registry)) {
+    for (const op of listRegistryOperations(this.registry)) {
       const handler = (handlers as Record<string, Handler<Operation>>)[op.operationId];
       if (!handler) {
         // Defence in depth — the type system prevents this when the wiring
@@ -239,7 +236,7 @@ export class RegistryRouter<
         // try/catch wrapper is needed here. The cast is structural — Handler
         // narrows req/res types beyond what RequestHandler declares, and
         // Express only ever invokes it with the broad shape it knows about.
-        handler as unknown as RequestHandler
+        asExpressHandler(handler)
       );
 
       // The cases must cover every member of asteasolutions's `Method` union
@@ -285,6 +282,19 @@ export class RegistryRouter<
 
     return router;
   }
+}
+
+/**
+ * Express boundary for a registry handler. `Handler` narrows `req` to the
+ * operation's typed view (`params` as `Record<string, string>`, the decoded
+ * body and query), which Express's `RequestHandler` cannot express: its
+ * `ParamsDictionary` allows `string[]` values. The request validator that
+ * `toExpress()` mounts before every handler decodes and checks params,
+ * query and body against the operation's schemas, so by the time Express
+ * calls the handler the request has the shape `Handler` declares.
+ */
+function asExpressHandler(handler: Handler<Operation>): RequestHandler {
+  return handler as RequestHandler;
 }
 
 /**
