@@ -142,10 +142,17 @@ export function loopFocusId(members: readonly string[]): string {
 // The members a loop focus id names, or null for any other id.
 export function loopMembersOf(focusId: string): string[] | null {
   if (!focusId.startsWith(LOOP_FOCUS_PREFIX)) return null;
-  const members = focusId
-    .slice(LOOP_FOCUS_PREFIX.length)
-    .split('+')
-    .filter((part) => part !== '')
-    .map(decodeURIComponent);
+  // A link cut inside a member's escape cannot be decoded; it names no loop
+  // rather than failing the page at start-up.
+  let members: string[];
+  try {
+    members = focusId
+      .slice(LOOP_FOCUS_PREFIX.length)
+      .split('+')
+      .filter((part) => part !== '')
+      .map(decodeURIComponent);
+  } catch {
+    return null;
+  }
   return members.length >= 2 ? members : null;
 }

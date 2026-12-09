@@ -6,9 +6,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DashboardConfig, TableRow } from '../src/config.ts';
+import type { Scope } from '../src/scripts/state.ts';
 
 import { setDashboard } from '../src/config.ts';
 import { cssAttrValue } from '../src/scripts/dom.ts';
+import { parseRoute } from '../src/scripts/route.ts';
+import { applyLens } from '../src/scripts/state.ts';
 import { nameColumn, summaryColumn } from '../src/scripts/table.ts';
 import { exampleConfig } from './fixtures/config.ts';
 import { buildExampleModel, entity } from './fixtures/model.ts';
@@ -68,6 +71,41 @@ describe('setDashboard', () => {
     expect(() => setDashboard({ config, model: buildExampleModel() })).throw(
       'facets: "__proto__" is reserved'
     );
+    expect(Reflect.get({}, 'polluted')).equal(undefined);
+  });
+  // Catches the run-time facet-id guard going: a site that edits its config after
+  // setDashboard validated it (the config is held by reference) must still not
+  // reach Object.prototype through a pasted link or a lens.
+  it('keeps a facet renamed "__proto__" after validation off Object.prototype', () => {
+    const facet: NonNullable<DashboardConfig['facets']>[number] = {
+      id: 'later',
+      label: 'Later',
+      values: [{ key: 'polluted', label: 'polluted', color: '#000000' }],
+      rail: {
+        title: 'Later',
+        attr: 'later',
+        urlParam: 'p',
+        rowLabel: 'label',
+        swatchClass: 'swatch',
+        countNoun: 'entities',
+        countSubject: 'label'
+      }
+    };
+    const config: DashboardConfig = { ...exampleConfig, facets: [facet] };
+    setDashboard({ config, model: buildExampleModel() });
+    facet.id = '__proto__';
+    parseRoute('#/g?p=polluted');
+    const scope: Scope = {
+      types: {},
+      edges: {},
+      domains: {},
+      facets: {},
+      flags: {},
+      edgeFacets: {}
+    };
+    const [lens] = config.lensOrder;
+    if (lens === undefined) throw new Error('fixture config has no lens');
+    applyLens({ scope, lens });
     expect(Reflect.get({}, 'polluted')).equal(undefined);
   });
 });

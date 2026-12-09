@@ -50,14 +50,20 @@ describe('validateDashboard', () => {
     );
   });
 
-  // Catches an entity whose id the group focus reading would shadow.
-  it('rejects an entity id starting with "group:"', () => {
+  // Catches an entity whose id a focus reading or a canvas element would shadow.
+  it('rejects every reserved entity id form the README lists', () => {
     const model = buildExampleModel();
     const [first] = model.entities;
     if (!first) throw new Error('fixture model has no entity');
-    const broken = { ...model, entities: [...model.entities, { ...first, id: 'group:pair' }] };
-    expect(() => validateDashboard({ config: exampleConfig, model: broken })).throw(
-      'entities: "group:pair" starts with the reserved prefix "group:"'
+    const withId = (id: string) => ({ ...model, entities: [...model.entities, { ...first, id }] });
+    for (const prefix of ['group:', 'mutual:', 'secondary:']) {
+      expect(() => validateDashboard({ config: exampleConfig, model: withId(`${prefix}x`) })).throw(
+        `entities: "${prefix}x" starts with the reserved prefix "${prefix}"`
+      );
+    }
+    expect(() => validateDashboard({ config: exampleConfig, model: withId('e3') })).throw(
+      'entities: "e3" has the reserved form'
     );
+    expect(() => validateDashboard({ config: exampleConfig, model: withId('e3x') })).not.throw();
   });
 });

@@ -145,9 +145,14 @@ A loop the rail lists (`canvas.mergeMutual`) is focused as one thing: its focus 
 among them only, and the panel shows what each member needs from the others. The open link
 table is in the URL as `r=1`.
 
-Reserved names. An entity id may not start with `group:`, the prefix of a whole group's focus
-id. No kind, edge kind, flag, domain, facet id or facet value may be `__proto__`,
-`constructor` or `prototype`. The site's build fails on either, naming the offender.
+Reserved names. These are the whole list; the site's build fails on any of them, naming the
+offender:
+
+- An entity id may not start with `group:`, `mutual:` or `secondary:`, nor be `e` followed by
+  digits only (`e3`). The dashboard gives these ids to a group's focus and to the canvas's group
+  boxes, merged mutual edges and edges, in the same id space as entities.
+- No kind, edge kind, flag, domain, facet id or facet value may be `__proto__`, `constructor` or
+  `prototype`.
 
 Three things to know when switching these on:
 
