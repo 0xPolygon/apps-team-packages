@@ -240,6 +240,11 @@ describe('route codec tolerance', () => {
     expect(parseRoute('#/e/basket?v=flow&f=lanes')).not.property('flow');
   });
 
+  // Catches a link cut inside a percent escape throwing at start-up.
+  it('sends an entity link cut inside an escape to the launchpad', () => {
+    expect(parseRoute('#/e/basket%E2%8')).deep.equal({ kind: 'launchpad' });
+  });
+
   // Catches a malformed path opening a broken view rather than the launchpad.
   it('sends an unrecognised path to the launchpad', () => {
     for (const hash of ['', '#', '#/', '#/nowhere', '#/e/']) {

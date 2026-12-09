@@ -135,7 +135,6 @@ export function applyLens({ scope, lens }: { scope: Scope; lens: string }): void
     const admitted = def.facets?.[facet.id];
     const row = (scope.facets[facet.id] ??= {});
     for (const v of facet.values) {
-      if (isPrototypeKey(v.key)) continue;
       row[v.key] = admitted
         ? admitted.includes(v.key)
         : (defaults.facets[facet.id]?.[v.key] ?? true);

@@ -144,10 +144,7 @@ function applyList({
 }): void {
   if (value === null) return;
   const on = new Set(value.split(','));
-  for (const k of keys) {
-    if (isPrototypeKey(k)) continue;
-    record[k] = on.has(k);
-  }
+  for (const k of keys) record[k] = on.has(k);
 }
 
 // Built by hand rather than via URLSearchParams.toString(), which would
@@ -261,9 +258,17 @@ export function parseRoute(hash: string): Route {
 
   const entityMatch = /^#\/e\/(.+)$/.exec(path);
   if (entityMatch?.[1]) {
+    // A link cut inside an escape ("%E2%8") cannot be decoded; it opens the
+    // launchpad rather than failing the page at start-up.
+    let id: string;
+    try {
+      id = decodeURIComponent(entityMatch[1]);
+    } catch {
+      return { kind: 'launchpad' };
+    }
     return {
       kind: 'entity',
-      id: decodeURIComponent(entityMatch[1]),
+      id,
       scope: scopeFromParams(params),
       options: optionsFromParams({ params, kind: 'entity' }),
       ...(wantsFlow ? { flow: flowFromParams(params) } : {}),

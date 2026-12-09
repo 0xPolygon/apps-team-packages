@@ -17,6 +17,7 @@ import {
   flowTargetOf,
   messageLanes
 } from '../src/scripts/flow-data.ts';
+import { legendHTML } from '../src/scripts/flow.ts';
 import { exampleConfig as config, FLOW } from './fixtures/config.ts';
 import { exampleModel as model } from './fixtures/model.ts';
 
@@ -229,6 +230,23 @@ describe('the matrix', () => {
         .columns.filter((c) => c.unused !== undefined)
         .map((c) => [c.actor, c.unused])
     ).deep.equal([['emailer', FLOW.unusedBindings?.label]]);
+  });
+
+  // Catches a legend sample cell that shows another letter than the cells it explains.
+  it("writes the config's letters in every legend cell", () => {
+    setDashboard({
+      config: {
+        ...config,
+        flow: { ...FLOW, labels: { ...FLOW.labels, cellLetters: { emit: 'X', receive: 'Z' } } }
+      },
+      model
+    });
+    const html = legendHTML({ matrix: true, direct: false });
+    const letters = (role: string): string[] =>
+      [...html.matchAll(new RegExp(`fm-cell--${role}[^"]*">([^<])`, 'g'))].map((m) => m[1] ?? '');
+    expect(letters('receive').length).above(1);
+    expect(new Set(letters('receive'))).deep.equal(new Set(['Z']));
+    expect(new Set(letters('emit'))).deep.equal(new Set(['X']));
   });
 
   // Catches the scope's actor filter not narrowing the columns.

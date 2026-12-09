@@ -145,6 +145,10 @@ A loop the rail lists (`canvas.mergeMutual`) is focused as one thing: its focus 
 among them only, and the panel shows what each member needs from the others. The open link
 table is in the URL as `r=1`.
 
+Reserved names. An entity id may not start with `group:`, the prefix of a whole group's focus
+id. No kind, edge kind, flag, domain, facet id or facet value may be `__proto__`,
+`constructor` or `prototype`. The site's build fails on either, naming the offender.
+
 Three things to know when switching these on:
 
 - **Import `styles/flow.css` as well.** The styles for the optional features live in their own
