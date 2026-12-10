@@ -271,14 +271,11 @@ warns.
    that fails if any rule's suppressed count rises against the base branch,
    so the baseline can only fall.
 
-This repository follows the same path for one file. The root
-`eslint-suppressions.json` holds a baseline for
-`packages/zod-to-openapi-heyapi/src/index.ts` only: 444 `no-unsafe-*` errors,
-one double assertion, one assertion to `never` (the plugin-list entry in
-`defineRegistryClientConfig`), and the file's 202 inline disables of `no-explicit-any`,
-which the disable ban now reports. They come from the untyped hey-api DSL
-surface the plugin builds on. A follow-up change will put a typed wrapper over that DSL interface
-and remove the baseline
+This repository has one file that cannot be typed yet:
+`packages/zod-to-openapi-heyapi/src/index.ts` builds on hey-api's untyped
+plugin DSL. Its package's `eslint.config.js` turns the `any` and assertion
+rules off for that file alone, in a block that says why and names the issue
+whose typed wrapper removes it
 ([apps-team-packages#106](https://github.com/0xPolygon/apps-team-packages/issues/106)).
 
 ---
