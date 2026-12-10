@@ -65,7 +65,9 @@ export function extendZodAndCodecsWithOpenApi(zod: typeof z): void {
   const codecProto = Object.getPrototypeOf(sampleCodec) as object;
 
   if (!Object.prototype.hasOwnProperty.call(codecProto, 'openapi')) {
-    const openapi: unknown = Reflect.get(zod.ZodType.prototype, 'openapi');
+    // `zod.ZodType.prototype` is typed `any`: read the one member, as
+    // `unknown`, and check it below.
+    const openapi = (zod.ZodType.prototype as { openapi?: unknown }).openapi;
     if (typeof openapi === 'function') {
       Object.defineProperty(codecProto, 'openapi', {
         value: openapi,
