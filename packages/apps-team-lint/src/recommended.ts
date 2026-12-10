@@ -31,6 +31,14 @@ export function recommended(options?: RecommendedOptions) {
   return defineConfig([
     globalIgnores(['**/dist']),
     {
+      // A disable that no longer suppresses anything carries a reason that is
+      // no longer true; it fails lint so it is deleted (`eslint --fix` does).
+      name: '@polygonlabs/apps-team-lint/unused-disable-directives',
+      linterOptions: {
+        reportUnusedDisableDirectives: 'error'
+      }
+    },
+    {
       name: '@polygonlabs/apps-team-lint/import-sorting',
       files: [allCodeFiles],
       plugins: {
