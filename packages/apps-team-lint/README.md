@@ -325,8 +325,12 @@ stays on in tests. Inline disables are not restricted in test files, for any
 rule, so a comment can still turn `no-non-null-assertion` off there. The globs are matched relative to the directory of the
 ESLint config in use, and the second one relaxes every file under any
 directory named `test`, `tests` or `__tests__`, at any depth, test or not.
-Test helpers outside them (such as `src/testing/`) count
-as production code unless your own config adds a block for them.
+The allowance follows the file's name and directory only: a production module
+named `*.test.ts` or placed under a `test/` directory gets the relaxed rules,
+and nothing stops other production code importing it. Review new files with
+those names or paths outside your test suites. Test helpers outside the globs
+(such as `src/testing/`) count as production code unless your own config adds
+a block for them.
 
 Upgrading an existing repository with many violations? Record a baseline with
 `eslint . --suppress-all` and pay it down; see
