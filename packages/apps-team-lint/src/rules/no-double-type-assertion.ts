@@ -83,7 +83,7 @@ export const noDoubleTypeAssertion = createRule({
     },
     messages: {
       doubleAssertion:
-        'This type assertion asserts the result of another type assertion, which escapes the check a single assertion gets. First narrow or validate the value: a Zod schema, an `instanceof` guard or type predicate, or a fix to the upstream type. Where the language cannot express the type, use one single assertion; if TypeScript refuses that too, keep this line with `// eslint-disable-next-line polygon/no-double-type-assertion -- <the constraint>`, naming what TypeScript cannot express.'
+        'This type assertion asserts the result of another type assertion, which escapes the check a single assertion gets. First narrow or validate the value: a Zod schema, an `instanceof` guard or a type predicate that checks the value, or a fix to the upstream type. Where the language cannot express the type, use one single assertion to the precise type, or `as never` where nothing else fits; if that is reported too, keep this line with `// eslint-disable-next-line polygon/no-double-type-assertion -- <the constraint>`, naming what TypeScript cannot express.'
     },
     schema: []
   },
