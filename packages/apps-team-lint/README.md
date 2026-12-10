@@ -456,7 +456,10 @@ written reason. Given the rules it guards (in `typescript()`, the
 
 - an `// eslint-disable-next-line` or `// eslint-disable-line` comment naming
   one of them without a `-- <reason>` after the rule names, or with a reason
-  shorter than ten characters (the minimum `@ts-expect-error` has too);
+  shorter than ten characters (the minimum `@ts-expect-error` has too). A
+  `--` with nothing after it, a single `-` or an en or em dash in its place,
+  or `--` with no space around it is no separator to ESLint, which reads it
+  as part of the rule name; the rule reports it as a disable with no reason;
 - a `/* eslint-disable */` block comment naming one of them, with or without
   a reason, since it reaches past one line;
 - a `/* eslint <rule>: ... */` configuration comment that names one of them,

@@ -88,6 +88,15 @@ function reasonLength(reason: string): number {
   return [...segmenter.segment(reason)].length;
 }
 
+// What ESLint reads as part of a rule name when the separator before a
+// reason is malformed: a trailing `--` with nothing after it, a single `-`,
+// an en or em dash, or dashes with no space around them. ESLint then looks for
+// a rule named, say, `no-explicit-any --` and reports only that it does not
+// exist; this rule reads such a name as the rule it starts with, given no
+// reason. A plain hyphen directly after the name is not matched, since
+// `rule-x` may be another rule.
+const malformedSeparator = /^(?:\s+[-\u2013\u2014]|-{2,}|[\u2013\u2014])/u;
+
 function parseDirective(comment: TSESTree.Comment): Directive | null {
   const match = directivePattern.exec(comment.value);
   const label = match?.[1];
@@ -187,7 +196,12 @@ export const requireReasonedDisable = createRule<Option[], string>({
         continue;
       }
 
-      for (const ruleId of directive.ruleIds) {
+      for (const name of directive.ruleIds) {
+        const listed = [...guarded, ...never].find(
+          (id) => name.startsWith(id) && malformedSeparator.test(name.slice(id.length))
+        );
+        const ruleId = listed ?? name;
+        const reason = listed === undefined ? directive.reason : '';
         if (never.has(ruleId)) {
           context.report({
             loc: beforeComment(comment),
@@ -203,13 +217,13 @@ export const requireReasonedDisable = createRule<Option[], string>({
             messageId: 'wideDisable',
             data: { ruleId }
           });
-        } else if (directive.reason === '') {
+        } else if (reason === '') {
           context.report({
             loc: beforeComment(comment),
             messageId: 'missingReason',
             data: { ruleId }
           });
-        } else if (reasonLength(directive.reason) < minimumReasonLength) {
+        } else if (reasonLength(reason) < minimumReasonLength) {
           context.report({
             loc: beforeComment(comment),
             messageId: 'shortReason',
