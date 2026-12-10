@@ -14,11 +14,12 @@ Not checked, so left to review: a single assertion from `unknown` or `any` (`JSO
 
 Test code (`**/*.{test,spec}.{ts,tsx,mts,cts}`, every file under a `test`, `tests`, `__tests__`, `e2e`, `__fixtures__` or `__mocks__` directory, and vitest setup files named `vitest.setup.*`, `vitest-setup.*`, `vitest.<name>.setup.*` or `vitest.globalSetup.*`) keeps an allowance: `any`, unsafe `any` use, non-null assertions, double assertions and `as never` are allowed there. `@ts-ignore` is still reported in tests, and a disable there needs a reason, as in production code. The directory glob relaxes every file under any directory with one of those names, at any depth, and the allowance follows name and directory only, so a production file named or placed to match it is relaxed too.
 
+`polygon/require-reasoned-disable` parses disable and configuration comments with the comment parser ESLint itself has installed, loaded from ESLint's own dependencies, so it reads every rule name with the same code as the ESLint that runs it, including quoted names and escapes inside a quoted key. This is tested with pnpm installs; npm and yarn layouts have not been exercised.
+
 ## Other breaking changes
 
 - `eslint-plugin-jsx-a11y` is now an optional peer dependency instead of a dependency. Install it yourself if you use `astro()` with accessibility on.
 - A star re-export of a generated module is exempt from the `export *` ban: one whose specifier has a `generated` or `__generated__` path segment, or names a `*.gen` module (`export * from './generated/index'`, `export * from './client.gen'`). Every other `export *` stays an error.
-- `@eslint/plugin-kit` is a new dependency, at the range ESLint 10 itself declares: `polygon/require-reasoned-disable` parses disable and configuration comments with ESLint's own comment parser, so it reads every rule name as ESLint does, including quoted names and escapes inside a quoted key.
 - The optional `typescript` peer range is now `>=5.0.0 <6.1.0`, matching what `typescript-eslint` supports.
 
 See MIGRATION.md (2.x → 3.0) for the adoption path: a reasoned disable for a line, a config block for a file, and ESLint's bulk suppressions only for a whole repository mid-migration.

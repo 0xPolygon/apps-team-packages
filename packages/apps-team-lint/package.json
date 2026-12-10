@@ -43,7 +43,6 @@
   },
   "dependencies": {
     "@commitlint/config-conventional": "^19.0.0",
-    "@eslint/plugin-kit": "^0.7.2",
     "@typescript-eslint/utils": "^8.58.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-import-resolver-typescript": "^4.4.4",
@@ -89,6 +88,7 @@
   },
   "devDependencies": {
     "@commitlint/types": "^19.0.0",
+    "@eslint/plugin-kit": "^0.7.2",
     "@tsconfig/node-ts": "^23.0.0",
     "@tsconfig/node24": "^24.0.0",
     "@typescript-eslint/rule-tester": "8.64.0",
