@@ -119,6 +119,17 @@ below lets you upgrade first and pay the errors down afterwards.
 
 ### Breaking: type-safety rules are errors
 
+**Parse at the boundary.** Most of what these rules report is untyped data
+used as if it were typed: a parsed request body, an HTTP response, a JSON
+file, a remote config. Validate it with a schema where it enters
+(`const body = BodySchema.parse(await res.json())`); the inferred type then
+flows on, and the reports downstream of that value go with it. Where you
+validate on the next line, annotate the raw value as `unknown`
+(`const raw: unknown = JSON.parse(text)`), which the rules allow. A bare
+`as T` on an `any` value passes these rules more cheaply, but it asserts a
+shape nothing checked and moves the error to wherever the data turns out to
+be different: it is not the intended answer.
+
 `typescript()` now reports each of these at `'error'`:
 
 | Rule | What it reports | Was |
@@ -173,6 +184,20 @@ still needed there: keep that one line with a reason,
 `// eslint-disable-next-line polygon/no-never-assertion -- <the reason>`.
 
 These rules now apply to `.mts` and `.cts` files as well as `.ts` and `.tsx`.
+Type-aware linting needs every file it lints to belong to a TypeScript
+project, so a `.mts` or `.cts` file outside every tsconfig (a
+`vitest.config.mts`, say) that 2.x skipped now fails with a parsing error,
+"... was not found by the project service". Add the file to a tsconfig's
+`include` (a package's `tsconfig.spec.json` is the usual home), or list it in
+`allowDefaultProject` in a block after `typescript()`:
+
+```js
+{
+  languageOptions: {
+    parserOptions: { projectService: { allowDefaultProject: ['vitest.config.mts'] } }
+  }
+}
+```
 
 ### What 3.0 does not check
 
