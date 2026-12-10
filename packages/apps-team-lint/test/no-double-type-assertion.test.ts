@@ -28,8 +28,12 @@ ruleTester.run('no-double-type-assertion', noDoubleTypeAssertion, {
     { code: 'declare const x: unknown; const y = (x satisfies unknown) as string;' },
     // `as const` on its own.
     { code: "const y = ['a', 'b'] as const;" },
-    // Two assertions where the inner one keeps a real type.
-    { code: 'declare const x: "a"; const y = (x as string) as "a" | "b";' }
+    // An inner `as const` only narrows a literal; widening that is one assertion.
+    { code: "const y = (['a', 'b'] as const) as readonly string[];" },
+    { code: "const y = <readonly string[]>(<const>['a', 'b']);" },
+    // `satisfies` alone, and `!` on a single assertion.
+    { code: 'declare const x: string | undefined; const y = x! satisfies string;' },
+    { code: 'declare const x: string | undefined; const y = (x as string)!;' }
   ],
   invalid: [
     {
@@ -61,12 +65,68 @@ ruleTester.run('no-double-type-assertion', noDoubleTypeAssertion, {
       errors: [{ messageId: 'doubleAssertion', data: { keyword: 'any' } }]
     },
     {
-      // A chain reports once, at the assertion that follows the erasing hop.
+      // A chain reports at every assertion whose operand is an assertion.
       code: 'declare const x: string; const y = x as unknown as number as unknown as boolean;',
       errors: [
-        { messageId: 'doubleAssertion', data: { keyword: 'unknown' } },
-        { messageId: 'doubleAssertion', data: { keyword: 'unknown' } }
+        { messageId: 'doubleAssertion' },
+        { messageId: 'doubleAssertion' },
+        { messageId: 'doubleAssertion' }
       ]
+    },
+    {
+      // The inner assertion keeps a real type: still a pair.
+      code: 'declare const x: "a"; const y = (x as string) as "a" | "b";',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    {
+      // Through an alias of `unknown`.
+      code: 'type U = unknown; declare const s: string; const y = s as U as { id: number };',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    {
+      code: 'declare const s: string; const y = s as never as { id: number };',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    {
+      code: 'declare const s: string; const y = s as {} as { id: number };',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    {
+      code: 'declare const s: string; const y = (s as Object) as { id: number };',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    {
+      // `satisfies` between the two assertions.
+      code: 'declare const s: string; const y = (s as unknown satisfies unknown) as { id: number };',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    {
+      // A non-null `!` between the two assertions.
+      code: 'declare const s: string; const y = (s as unknown)! as { id: number };',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    {
+      // Both wrappers, nested.
+      code: 'declare const s: string; const y = ((s as unknown)! satisfies unknown) as { id: number };',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    {
+      // Angle-bracket form without parentheses.
+      code: 'declare const s: string; const y = <{ id: number }><unknown>s;',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    {
+      code: 'declare const s: string; const y = <{ id: number }>(s as never);',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    {
+      code: 'declare const s: string; const y = s as any as unknown as { id: number };',
+      errors: [{ messageId: 'doubleAssertion' }, { messageId: 'doubleAssertion' }]
+    },
+    {
+      // A `!` outside the pair does not hide it.
+      code: 'declare const s: string; const y = (s as unknown as { id: number })!;',
+      errors: [{ messageId: 'doubleAssertion' }]
     }
   ]
 });
