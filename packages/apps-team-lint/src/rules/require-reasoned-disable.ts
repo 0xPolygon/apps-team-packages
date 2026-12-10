@@ -37,17 +37,20 @@
  * clear neither.
  *
  * The comments are read with `sourceCode.getAllComments()`, the documented
- * comment API for rules, and parsed as ESLint parses them: the directive is
- * the first word of the comment, a line comment can only carry the `-line`
- * and `-next-line` forms, the reason is whatever follows the first ` -- ` (two
- * or more dashes with whitespace on both sides), and each rule name may be
- * quoted. `SourceCode#getDisableDirectives()` would do the parsing, but ESLint
- * documents it only for language implementers, not for rules, and does not
- * export its comment parser, so the parsing is mirrored here.
+ * comment API for rules, and parsed with `ConfigCommentParser` from
+ * `@eslint/plugin-kit`, the parser ESLint itself uses for directives, so the
+ * rule reads every rule name exactly as ESLint does: quoted names, and escapes
+ * inside a quoted key of a configuration comment, included. Two earlier
+ * hand-written copies of that grammar each differed from ESLint's in a way
+ * that let a disable through. `SourceCode#getDisableDirectives()` and
+ * `applyInlineConfig()` return ESLint's parsed results, but ESLint documents
+ * them for language implementers, not for rules. As ESLint does, a line
+ * comment can only carry the `-line` and `-next-line` forms.
  */
 
 import type { TSESTree } from '@typescript-eslint/utils';
 
+import { ConfigCommentParser } from '@eslint/plugin-kit';
 import { AST_TOKEN_TYPES, ESLintUtils } from '@typescript-eslint/utils';
 
 const createRule = ESLintUtils.RuleCreator(
@@ -72,8 +75,7 @@ interface Directive {
   reason: string;
 }
 
-const directivePattern =
-  /^\s*(eslint-disable-next-line|eslint-disable-line|eslint-disable|eslint)(?:\s|$)/u;
+const commentParser = new ConfigCommentParser();
 
 // Reported one column before the comment, as eslint-plugin-eslint-comments
 // does: a bare `/* eslint-disable */` covers everything from its own start,
@@ -104,42 +106,26 @@ function reasonLength(reason: string): number {
 const malformedSeparator = /^(?:\s+[-\u2013\u2014]|-{2,}|[\u2013\u2014])/u;
 
 function parseDirective(comment: TSESTree.Comment): Directive | null {
-  const match = directivePattern.exec(comment.value);
-  const label = match?.[1];
+  const parsed = commentParser.parseDirective(comment.value);
+  if (parsed === undefined) return null;
+  const { label, value, justification: reason } = parsed;
   if (!isDirectiveKind(label)) return null;
   const isLineForm = label === 'eslint-disable-line' || label === 'eslint-disable-next-line';
   // ESLint ignores `// eslint-disable` and `// eslint rule: off`: only the
   // `-line` forms are directives in a line comment.
   if (comment.type === AST_TOKEN_TYPES.Line && !isLineForm) return null;
 
-  const rest = comment.value.slice(comment.value.indexOf(label) + label.length);
-  const [directivePart = '', ...reasonParts] = rest.split(/\s-{2,}\s/u);
-  const reason = reasonParts.join(' ').trim();
-
   if (label === 'eslint') {
-    // A configuration comment: `rule-id: severity` or `rule-id: [severity,
-    // ...options]` pairs, keys optionally quoted. Every rule it names is
-    // reported, whatever it sets: the configuration already runs these rules
-    // at "error" with their options, so an inline severity or option can only
-    // loosen them ("warn" does not fail lint, and options can allow what the
-    // rule bans).
-    const ruleIds = [...directivePart.matchAll(/["']?([^\s"',:[\]{}]+)["']?\s*:/gu)].flatMap(
-      ([, ruleId]) => (ruleId !== undefined ? [ruleId] : [])
-    );
-    return { kind: label, ruleIds, reason };
+    // A configuration comment. Every rule it names is reported, whatever it
+    // sets: the configuration already runs these rules at "error" with their
+    // options, so an inline severity or option can only loosen them ("warn"
+    // does not fail lint, and options can allow what the rule bans). A
+    // comment ESLint cannot parse configures nothing, and ESLint reports it.
+    const result = commentParser.parseJSONLikeConfig(value);
+    return { kind: label, ruleIds: result.ok ? Object.keys(result.config) : [], reason };
   }
 
-  // As ESLint reads the list (`ConfigCommentParser#parseListConfig` in
-  // `@eslint/plugin-kit`): split on commas, trim, and strip one pair of
-  // matching quotes, so `'rule'` and `"rule"` name the rule just as `rule`
-  // does.
-  const ruleIds = directivePart
-    .split(',')
-    .map((ruleId) =>
-      ruleId.trim().replace(/^(?<quote>['"]?)(?<ruleId>.*)\k<quote>$/su, '$<ruleId>')
-    )
-    .filter((ruleId) => ruleId !== '');
-  return { kind: label, ruleIds, reason };
+  return { kind: label, ruleIds: Object.keys(commentParser.parseListConfig(value)), reason };
 }
 
 // Rule ids that may be disabled on one line with a reason, and objects

@@ -68,6 +68,9 @@ importers:
       '@commitlint/config-conventional':
         specifier: ^19.0.0
         version: 19.8.1
+      '@eslint/plugin-kit':
+        specifier: ^0.7.2
+        version: 0.7.2
       '@typescript-eslint/utils':
         specifier: ^8.58.0
         version: 8.64.0(eslint@10.7.0(jiti@2.7.0))(typescript@5.9.3)

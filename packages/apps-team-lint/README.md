@@ -507,6 +507,11 @@ written reason. Given the rules it guards (in `typescript()`, the
   them at `'error'` and an inline setting can only loosen them;
 - a bare disable that names no rule, in any form.
 
+Comments are parsed with ESLint's own comment parser (`ConfigCommentParser`
+from `@eslint/plugin-kit`), so a rule name reads as ESLint reads it: a quoted
+name, or an escape inside a quoted key of a configuration comment
+(`"@typescript-eslint\/no-explicit-any"`), names the rule.
+
 A rule listed under `{ never: [...] }` in its options may not be disabled in
 any form, with or without a reason. `typescript()` lists
 `@typescript-eslint/ban-ts-comment` there, and lists

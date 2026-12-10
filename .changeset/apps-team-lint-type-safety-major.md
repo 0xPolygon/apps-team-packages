@@ -18,6 +18,7 @@ Test code (`**/*.{test,spec}.{ts,tsx,mts,cts}`, every file under a `test`, `test
 
 - `eslint-plugin-jsx-a11y` is now an optional peer dependency instead of a dependency. Install it yourself if you use `astro()` with accessibility on.
 - A star re-export of a generated module is exempt from the `export *` ban: one whose specifier has a `generated` or `__generated__` path segment, or names a `*.gen` module (`export * from './generated/index'`, `export * from './client.gen'`). Every other `export *` stays an error.
+- `@eslint/plugin-kit` is a new dependency, at the range ESLint 10 itself declares: `polygon/require-reasoned-disable` parses disable and configuration comments with ESLint's own comment parser, so it reads every rule name as ESLint does, including quoted names and escapes inside a quoted key.
 - The optional `typescript` peer range is now `>=5.0.0 <6.1.0`, matching what `typescript-eslint` supports.
 
 See MIGRATION.md (2.x → 3.0) for the adoption path: a reasoned disable for a line, a config block for a file, and ESLint's bulk suppressions only for a whole repository mid-migration.
