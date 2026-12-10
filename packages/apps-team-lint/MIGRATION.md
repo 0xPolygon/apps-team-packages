@@ -106,8 +106,10 @@ list the names. Not sure which names a star re-exports? Delete the line
 and let `tsc` list what is now missing. From 3.0, a star re-export of a
 generated module is exempt: one whose specifier has a `generated` or
 `__generated__` path segment, or names a `*.gen` module
-(`export * from './generated/index'`, `export * from './client.gen'`). For
-any other you cannot list, add
+(`export * from './generated/index'`, `export * from './client.gen'`). The
+exemption follows the specifier as written: a hand-written module placed
+under `generated/`, named `*.gen`, or reached through `generated/..` is
+exempt too, and review has to catch it. For any other you cannot list, add
 `// eslint-disable-next-line no-restricted-syntax -- <reason>`.
 If your config already sets `no-restricted-syntax`, add the
 `ExportAllDeclaration` selector, exemption included (the README shows it),
