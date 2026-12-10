@@ -29,7 +29,8 @@
   },
   "files": [
     "dist/",
-    "MIGRATION.md"
+    "MIGRATION.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "pnpm run typecheck && tsc -b tsconfig.lib.json",
