@@ -102,7 +102,9 @@ export function typescript(options?: TypeScriptOptions) {
       // disables of them are too, and a described `@ts-expect-error` may pin
       // a deliberately wrong call.
       // `no-non-null-assertion` stays on: the standard applies it to tests
-      // too. Each glob is paired with the TypeScript glob so the block never
+      // too, so an inline disable of it stays banned here, as does one of
+      // `ban-ts-comment` (which would let `@ts-ignore` through) and of the
+      // ban itself. Each glob is paired with the TypeScript glob so the block never
       // reaches a file the TypeScript plugin is not registered for.
       name: '@polygonlabs/apps-team-lint/typescript-test-allowance',
       files: testFiles.map((glob) => [tsFiles, glob]),
@@ -118,7 +120,12 @@ export function typescript(options?: TypeScriptOptions) {
           { 'ts-expect-error': 'allow-with-description' }
         ],
         'polygon/no-double-type-assertion': 'off',
-        [`${eslintCommentsNamespace}/no-restricted-disable`]: 'off'
+        [`${eslintCommentsNamespace}/no-restricted-disable`]: [
+          'error',
+          '@typescript-eslint/no-non-null-assertion',
+          '@typescript-eslint/ban-ts-comment',
+          `${eslintCommentsNamespace}/no-restricted-disable`
+        ]
       }
     }
   );

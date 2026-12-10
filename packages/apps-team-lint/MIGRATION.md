@@ -202,8 +202,9 @@ suites.
 
 - `no-explicit-any` and all five `no-unsafe-*` rules are off;
 - `polygon/no-double-type-assertion` is off;
-- inline `eslint-disable` comments are not restricted, for any rule, so a
-  comment can still turn `no-non-null-assertion` off in a test file;
+- inline `eslint-disable` comments for the relaxed rules are allowed; a
+  disable of `no-non-null-assertion`, `ban-ts-comment` or the ban itself is
+  still reported;
 - `@ts-expect-error` is allowed when it carries a description.
 
 `no-non-null-assertion` stays **on** in test files: narrow with a guard or a

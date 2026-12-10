@@ -145,15 +145,28 @@ describe('inline disables of the type-safety rules', () => {
     'polygon/no-double-type-assertion'
   ];
   const plant = (ruleId: string) => `// eslint-disable-next-line ${ruleId}\nexport const a = 1;\n`;
+  // The rules a test file may not disable either: the standard applies the
+  // non-null ban to tests, and a disable of ban-ts-comment would let
+  // `@ts-ignore` through.
+  const stillRestrictedInTests = [
+    '@typescript-eslint/no-non-null-assertion',
+    '@typescript-eslint/ban-ts-comment'
+  ];
 
   for (const ruleId of disabled) {
     it(`reports a disable of ${ruleId} in production code`, async () => {
       expect(await ruleIdsFor(plant(ruleId), productionFile)).to.include(restrictedDisable);
     });
 
-    it(`does not report a disable of ${ruleId} in a test file`, async () => {
-      expect(await ruleIdsFor(plant(ruleId), testFile)).to.not.include(restrictedDisable);
-    });
+    if (stillRestrictedInTests.includes(ruleId)) {
+      it(`reports a disable of ${ruleId} in a test file`, async () => {
+        expect(await ruleIdsFor(plant(ruleId), testFile)).to.include(restrictedDisable);
+      });
+    } else {
+      it(`does not report a disable of ${ruleId} in a test file`, async () => {
+        expect(await ruleIdsFor(plant(ruleId), testFile)).to.not.include(restrictedDisable);
+      });
+    }
   }
 
   it('reports a bare eslint-disable in production code', async () => {
