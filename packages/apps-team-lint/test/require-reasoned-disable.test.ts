@@ -32,6 +32,9 @@ ruleTester.run('require-reasoned-disable', requireReasonedDisable, {
     { code: code(`// eslint-disable-next-line ${guarded} -- the reason`), options },
     { code: `const a = 1; // eslint-disable-line ${guarded} -- the reason\n`, options },
     { code: `const a = 1; /* eslint-disable-line ${guarded} -- the reason */\n`, options },
+    // A reason of exactly ten characters, the minimum.
+    { code: code(`// eslint-disable-next-line ${guarded} -- 0123456789`), options },
+    { code: code(`// eslint-disable-next-line ${guarded} -- éééééééééé`), options },
     // A quoted rule name, as ESLint accepts it, with a reason.
     { code: code(`// eslint-disable-next-line '${guarded}' -- the reason`), options },
     { code: code(`// eslint-disable-next-line "${guarded}" -- the reason`), options },
@@ -66,6 +69,24 @@ ruleTester.run('require-reasoned-disable', requireReasonedDisable, {
       code: `const a = 1; // eslint-disable-line ${guarded}\n`,
       options,
       errors: [{ messageId: 'missingReason' }]
+    },
+    // A reason shorter than ten characters.
+    {
+      code: code(`// eslint-disable-next-line ${guarded} -- 012345678`),
+      options,
+      errors: [{ messageId: 'shortReason' }]
+    },
+    {
+      code: `const a = 1; // eslint-disable-line ${guarded} -- .\n`,
+      options,
+      errors: [{ messageId: 'shortReason' }]
+    },
+    {
+      // Nine characters, each a letter and a combining accent: eighteen
+      // UTF-16 code units, still nine characters as typescript-eslint counts.
+      code: code(`// eslint-disable-next-line ${guarded} -- ${'e\u0301'.repeat(9)}`),
+      options,
+      errors: [{ messageId: 'shortReason' }]
     },
     // A reason of whitespace only is no reason.
     {
