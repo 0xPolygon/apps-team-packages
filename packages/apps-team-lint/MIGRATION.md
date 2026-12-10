@@ -227,8 +227,9 @@ is an error. Delete those comments (`pnpm exec eslint . --fix` does).
 
 `astro()` turns the five `no-unsafe-*` rules off inside `<script>` blocks,
 whose extracted files have no type information, as it already did for the
-other type-aware rules; `no-explicit-any`, `no-non-null-assertion` and
-`polygon/no-double-type-assertion` still run there. `.astro` templates and
+other type-aware rules; `no-explicit-any`, `no-non-null-assertion`,
+`polygon/no-double-type-assertion` and `polygon/no-never-assertion` still run
+there. `.astro` templates and
 frontmatter get none of the type-safety rules.
 
 ### Breaking: `eslint-plugin-jsx-a11y` is an optional peer dependency
@@ -265,22 +266,50 @@ warns.
 
 1. Upgrade `@polygonlabs/apps-team-lint` to `^3.0.0` (and add
    `eslint-plugin-jsx-a11y` if you use `astro()`).
-2. Run `pnpm exec eslint .` to see what the new rules report.
-3. If the count is too large to fix in the same pull request, record a
-   baseline with ESLint's bulk suppressions: `pnpm exec eslint . --suppress-all`
-   writes `eslint-suppressions.json`, which you commit. ESLint then fails only
-   on violations that are not in the file, so new code meets the rules at once.
-4. Pay the baseline down in later pull requests. After fixing entries, run
-   `pnpm exec eslint . --prune-suppressions` so the file shrinks; ESLint fails
-   on suppressions that no longer match until you do. Consider a CI check
-   that fails if any rule's suppressed count rises against the base branch,
-   so the baseline can only fall.
+2. Run `pnpm exec eslint . --fix` to delete the disable directives that no
+   longer suppress anything, then `pnpm exec eslint .` to see what the new
+   rules report.
+3. Fix what you can by narrowing or validating. For what is left, choose the
+   smallest escape that fits, always with a reason:
+
+   - **A line.** Where the language cannot express one type, disable the rule
+     on that line with a comment that names the constraint:
+     `// eslint-disable-next-line <rule> -- <the constraint>`, or a
+     `// @ts-expect-error -- <why>`.
+   - **A file.** Where a whole file cannot be typed yet (code generated
+     against an untyped interface, say), turn the rules off for that file in
+     your ESLint config, in a block placed after `typescript()` whose comment
+     says why and links the issue for the work that will remove it:
+
+     ```js
+     {
+       // Built on <library>'s untyped plugin interface; removed by <issue link>.
+       files: ['src/generated-plugin.ts'],
+       rules: {
+         '@typescript-eslint/no-explicit-any': 'off',
+         '@typescript-eslint/no-unsafe-member-access': 'off'
+       }
+     }
+     ```
+
+   - **A whole repository, mid-migration only.** If the count is too large to
+     fix or explain in one pull request, ESLint's bulk suppressions can hold
+     the existing violations while you work through them:
+     `pnpm exec eslint . --suppress-all` writes `eslint-suppressions.json`,
+     which you commit, and ESLint then fails only on violations not in it.
+     Treat it as temporary, and know its limits: it records a count per rule
+     per file, so a violation added in a file where one was removed is not
+     seen; and it is read from, and its file paths are relative to, the
+     directory ESLint runs in, so in a monorepo a root file holds only when
+     every package is linted from the repository root, not by its own `lint`
+     script. Run `pnpm exec eslint . --prune-suppressions` as
+     entries are fixed, and delete the file once it is empty.
 
 This repository has one file that cannot be typed yet:
 `packages/zod-to-openapi-heyapi/src/index.ts` builds on hey-api's untyped
-plugin DSL. Its package's `eslint.config.js` turns the `any` and assertion
-rules off for that file alone, in a block that says why and names the issue
-whose typed wrapper removes it
+plugin DSL. Its package's `eslint.config.js` turns the `any` and
+double-assertion rules off for that file alone, in a block that says why and
+names the issue whose typed wrapper removes it
 ([apps-team-packages#106](https://github.com/0xPolygon/apps-team-packages/issues/106)).
 
 ---
