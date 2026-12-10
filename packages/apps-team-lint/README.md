@@ -287,6 +287,10 @@ own config automatically.
 
 They apply to `.ts`, `.tsx`, `.mts` and `.cts` files.
 
+Start at the boundary: validate untyped data with a schema where it enters; a
+bare `as T` on an `any` value passes these rules more cheaply, but is not the
+intended answer.
+
 The order of preference is:
 
 1. Narrow or validate: parse untyped data with a Zod schema, guard with
