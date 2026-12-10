@@ -292,8 +292,8 @@ Each rule's message gives the same order of preference:
    `instanceof` or a type predicate, or fix the upstream type.
 2. Where the language cannot express the type, a single assertion to the
    precise type (`value as T`), or `as never` where nothing else fits.
-3. If that assertion is itself reported, keep that one line with a reason
-   that names the constraint.
+3. If what is left is still reported, keep that one line with a reason that
+   names the constraint.
 
 **When the language cannot express it.** Some code needs an escape: a type
 TypeScript cannot infer, or a library that ships no types. Write it on one
@@ -307,10 +307,10 @@ type Constructor = new (...args: any[]) => object;
 legacy.init(config, hooks);
 ```
 
-The reason goes after `--` (with a space each side) and should name the constraint, so a reviewer can
-judge it and a later reader can tell when it no longer holds. A disable that
-no longer suppresses anything is an error, as is a `@ts-expect-error` whose
-error is gone, so a stale escape cannot stay behind. A whole file that cannot
+The reason goes after `--` (with a space each side) and should name the
+constraint, so a reviewer can judge it and a later reader can tell when it no longer holds. A disable that
+no longer suppresses anything is a lint error, and TypeScript reports a
+`@ts-expect-error` whose error is gone, so a stale escape cannot stay behind. A whole file that cannot
 be typed (code generated against an untyped interface, for example) is turned
 off in your ESLint config instead, in a block whose comment says why and names
 the issue that removes it; see [MIGRATION.md](./MIGRATION.md#adopting-30).
