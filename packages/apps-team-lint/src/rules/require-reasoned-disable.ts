@@ -131,6 +131,8 @@ function parseDirective(comment: TSESTree.Comment): Directive | null {
   return { kind: label, ruleIds: Object.keys(commentParser.parseListConfig(value)), reason };
 }
 
+const banTsComment = '@typescript-eslint/ban-ts-comment';
+
 // Rule ids that may be disabled on one line with a reason, and objects
 // listing rule ids that may not be disabled at all.
 type Option = string | { never: string[] };
@@ -153,7 +155,9 @@ export const requireReasonedDisable = createRule<Option[], string>({
       shortReason:
         "The reason for disabling '{{ruleId}}' is too short: write at least {{minimumReasonLength}} characters after ` -- `, naming the constraint that forces it.",
       neverDisable:
-        "'{{ruleId}}' may not be disabled, with or without a reason. Change the code it reports instead; its own message says what it allows."
+        "'{{ruleId}}' may not be disabled, with or without a reason. Change the code it reports instead; its own message says what it allows.",
+      neverDisableTsComment:
+        "'@typescript-eslint/ban-ts-comment' may not be disabled, with or without a reason: a disable of it would admit `@ts-ignore` and `@ts-nocheck`. For a TypeScript error the code cannot avoid, write `// @ts-expect-error -- <why>` above the line, naming the constraint that forces it."
     },
     schema: {
       type: 'array',
@@ -205,9 +209,11 @@ export const requireReasonedDisable = createRule<Option[], string>({
         const ruleId = listed ?? name;
         const reason = listed === undefined ? directive.reason : '';
         if (never.has(ruleId)) {
+          // ban-ts-comment's own messages name what it refuses, not the
+          // escape it allows, so its message here names that escape.
           context.report({
             loc: beforeComment(comment),
-            messageId: 'neverDisable',
+            messageId: ruleId === banTsComment ? 'neverDisableTsComment' : 'neverDisable',
             data: { ruleId }
           });
           continue;

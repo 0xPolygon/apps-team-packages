@@ -333,6 +333,22 @@ describe('inline disables of the type-safety rules', () => {
       }
     }
 
+    it('points a disable of it at a described @ts-expect-error', async () => {
+      // ban-ts-comment's own messages say what it refuses, not what it
+      // allows, so this message has to name the escape.
+      const overrideConfig = [
+        ...recommended(),
+        ...typescript({ tsconfigRootDir: fixtures })
+      ] as Linter.Config[];
+      const eslint = new ESLint({ cwd: fixtures, overrideConfigFile: true, overrideConfig });
+      const [result] = await eslint.lintText(
+        `// eslint-disable-next-line ${banTsComment} -- the reason it is needed\n// @ts-nocheck\nexport const n: number = 'x';\n`,
+        { filePath: productionFile }
+      );
+      const report = (result?.messages ?? []).find((message) => message.ruleId === reasonedDisable);
+      expect(report).property('message').contains('`// @ts-expect-error -- <why>`');
+    });
+
     it('reports it with a malformed separator after the name', async () => {
       // ESLint reads `ban-ts-comment --` as an unknown rule; the rule still
       // reads it as ban-ts-comment, which may not be disabled.

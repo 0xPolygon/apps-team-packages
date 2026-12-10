@@ -412,7 +412,10 @@ or `__generated__` (`./generated/index`, `./generated`), or when the module
 is named `*.gen`, with or without a JS or TS extension (`./client.gen`,
 `./sdk.gen.ts`). Names that only contain the word, such as
 `../generated-utils`, `./generated.ts` or `./regenerated/index`, are not
-exempt.
+exempt. The exemption follows the specifier as written, not the file it
+resolves to: a hand-written module placed under `generated/`, named `*.gen`,
+or reached through a path that passes through `generated/..` is exempt too,
+and review has to catch it.
 
 ESLint replaces rather than merges a rule's options across config
 objects, so if your own config sets `no-restricted-syntax`, repeat this
