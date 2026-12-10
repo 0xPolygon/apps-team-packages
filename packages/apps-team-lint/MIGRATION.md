@@ -131,7 +131,7 @@ below lets you upgrade first and pay the errors down afterwards.
 | `@typescript-eslint/no-unsafe-member-access` | reading a member of an `any` value | off |
 | `@typescript-eslint/no-unsafe-return` | returning an `any` value | off |
 | `@typescript-eslint/ban-ts-comment` | `@ts-ignore` and `@ts-nocheck`, as before, and a `@ts-expect-error` whose description is shorter than ten characters | a description of any length |
-| [`polygon/require-reasoned-disable`](./README.md#require-reasoned-disable) | a disable of a rule in this table that has no `-- reason` after the rule name, or that is a block (`/* eslint-disable */`), file-wide or configuration comment; a bare disable naming no rule | new |
+| [`polygon/require-reasoned-disable`](./README.md#require-reasoned-disable) | a disable of a rule in this table that has no `-- reason` after the rule name, or that is a block (`/* eslint-disable */`), file-wide or configuration comment; any disable of `ban-ts-comment`, with or without a reason; a bare disable naming no rule | new |
 | [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | a type assertion whose operand is itself a type assertion, through parentheses, `satisfies` or `!`: `x as unknown as T`, `<T><unknown>x`, `x as never as T`, `(x as unknown)! as T`; an inner `as const` is allowed | new |
 | [`polygon/no-never-assertion`](./README.md#no-never-assertion) | a single assertion to `never` (`x as never`, `<never>x`), whose result fits any type | new |
 
@@ -146,7 +146,9 @@ output they produce; keep generated directories out of lint with `ignores`
 (for example `{ ignores: ['src/generated/**'] }`), or the upgrade fails on
 them.
 
-Fix each in this order, which the rule messages also give: first narrow or
+Fix each in this order (the messages of the two assertion rules give it in
+full, and `polygon/require-reasoned-disable`'s message for a disable without a
+reason starts from its first step): first narrow or
 validate (a Zod schema, where `schema.parse(raw)` returns the typed value; an
 `instanceof` guard or type predicate; or a fix to the upstream type); where
 the language cannot express the type, a single assertion to the precise type,
@@ -191,8 +193,10 @@ These still pass lint; review has to catch them:
   same reason;
 - whether a reason is true: `polygon/require-reasoned-disable` checks that
   one is written, and review judges it;
-- a disable of `polygon/require-reasoned-disable` itself, which turns its
-  checks off for the lines it covers; look for it in review;
+- a configuration comment that turns `polygon/require-reasoned-disable`
+  itself off (`/* eslint polygon/require-reasoned-disable: "off" */`): a rule
+  that is off does not run, so nothing in this package can report it; look
+  for it in review. A block disable of the rule is reported;
 - `.astro` frontmatter, which gets none of the rules above (see below).
 
 ### Test files keep an allowance
@@ -212,6 +216,11 @@ suites.
 
 `ban-ts-comment` and `polygon/require-reasoned-disable` apply in test files as
 in production code.
+
+`ban-ts-comment` may not be disabled anywhere, with or without a reason: a
+disable of it would admit `@ts-ignore`, and `@ts-nocheck`, which turns the type
+checker off for the whole file. Where TypeScript reports an error the language
+cannot avoid, use `// @ts-expect-error -- <why>`.
 
 `no-non-null-assertion` stays **on** in test files: narrow with a guard or a
 destructuring default there too.

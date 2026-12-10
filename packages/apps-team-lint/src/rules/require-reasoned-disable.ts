@@ -129,7 +129,7 @@ export const requireReasonedDisable = createRule<Option[], string>({
     },
     messages: {
       missingReason:
-        "Disabling '{{ruleId}}' needs a reason: add ` -- <why>` after the rule name, naming the constraint that forces it.",
+        "Disabling '{{ruleId}}' needs a reason. Narrow or validate first; if the language cannot express the type, add ` -- <why>` after the rule name, naming the constraint that forces it.",
       wideDisable:
         "'{{ruleId}}' may only be disabled for one line: use `// eslint-disable-next-line {{ruleId}} -- <why>` on the line that needs it. For a whole file, turn the rule off for that file in your ESLint config, with a comment saying why.",
       bareDisable:

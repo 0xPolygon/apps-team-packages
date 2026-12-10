@@ -282,11 +282,12 @@ own config automatically.
 - [`polygon/no-double-type-assertion`](#no-double-type-assertion)
 - [`polygon/no-never-assertion`](#no-never-assertion)
 - [`polygon/require-reasoned-disable`](#require-reasoned-disable): a disable of
-  any rule above that is not on one line with a written reason
+  any rule above that is not on one line with a written reason, and any
+  disable of `ban-ts-comment`, which may not be disabled at all
 
 They apply to `.ts`, `.tsx`, `.mts` and `.cts` files.
 
-Each rule's message gives the same order of preference:
+The order of preference is:
 
 1. Narrow or validate: parse untyped data with a Zod schema, guard with
    `instanceof` or a type predicate, or fix the upstream type.
@@ -294,6 +295,12 @@ Each rule's message gives the same order of preference:
    precise type (`value as T`), or `as never` where nothing else fits.
 3. If what is left is still reported, keep that one line with a reason that
    names the constraint.
+
+The messages of `polygon/no-double-type-assertion` and
+`polygon/no-never-assertion` give this order in full, and
+`polygon/require-reasoned-disable`'s message for a disable without a reason
+starts from its first step. The typescript-eslint rules keep their own
+messages, which do not.
 
 **When the language cannot express it.** Some code needs an escape: a type
 TypeScript cannot infer, or a library that ships no types. Write it on one
@@ -306,6 +313,11 @@ type Constructor = new (...args: any[]) => object;
 // @ts-expect-error -- the library's types omit the optional second argument
 legacy.init(config, hooks);
 ```
+
+A reasoned disable of `ban-ts-comment` is not possible: it would admit
+`@ts-ignore`, and `@ts-nocheck`, which turns the type checker off for the
+whole file. A TypeScript error the language cannot avoid takes a described
+`@ts-expect-error`, as above.
 
 The reason goes after `--` (with a space each side) and should name the
 constraint, so a reviewer can judge it and a later reader can tell when it no longer holds. A disable that
@@ -329,8 +341,11 @@ the issue that removes it; see [MIGRATION.md](./MIGRATION.md#adopting-30).
   same reason;
 - whether a reason is true: the rule checks that one is written, and review
   judges it;
-- a disable of `polygon/require-reasoned-disable` itself, which turns its
-  checks off for the lines it covers; look for it in review;
+- a configuration comment that turns `polygon/require-reasoned-disable`
+  itself off (`/* eslint polygon/require-reasoned-disable: "off" */`): a rule
+  that is off does not run, so nothing in this package can report it; look
+  for it in review. A block disable of the rule is reported like that of any
+  other type-safety rule;
 - `.astro` frontmatter, which gets none of these rules.
 
 **Test-file allowance.** In files matching `**/*.{test,spec}.{ts,tsx,mts,cts}`
@@ -448,7 +463,11 @@ written reason. Given the rules it guards (in `typescript()`, the
   them at `'error'` and an inline setting can only loosen them;
 - a bare disable that names no rule, in any form.
 
-Disables of other rules are not looked at, whatever their form.
+A rule listed under `{ never: [...] }` in its options may not be disabled in
+any form, with or without a reason. `typescript()` lists
+`@typescript-eslint/ban-ts-comment` there, and lists
+`polygon/require-reasoned-disable` among the rules it guards. Disables of
+other rules are not looked at, whatever their form.
 
 ```ts
 // flagged: no reason
