@@ -279,7 +279,7 @@ one double assertion, one assertion to `never` (the plugin-list entry in
 which the disable ban now reports. They come from the untyped hey-api DSL
 surface the plugin builds on. A follow-up change will put a typed wrapper over that DSL interface
 and remove the baseline
-([apps-team-packages#ISSUE_WRAPPER](https://github.com/0xPolygon/apps-team-packages/issues/ISSUE_WRAPPER)).
+([apps-team-packages#106](https://github.com/0xPolygon/apps-team-packages/issues/106)).
 
 ---
 
