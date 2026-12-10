@@ -103,11 +103,16 @@ re-exports, values in `export { … }` and types in `export type { … }`:
 For `export * as ns from './x.ts'`, either import and export the
 namespace explicitly (`import * as ns from './x.ts'; export { ns };`) or
 list the names. Not sure which names a star re-exports? Delete the line
-and let `tsc` list what is now missing. For a generated barrel you do not
-own, add `// eslint-disable-next-line no-restricted-syntax -- <reason>`.
+and let `tsc` list what is now missing. From 3.0, a star re-export of a
+generated module is exempt: one whose specifier has a `generated` or
+`__generated__` path segment, or names a `*.gen` module
+(`export * from './generated/index'`, `export * from './client.gen'`). For
+any other you cannot list, add
+`// eslint-disable-next-line no-restricted-syntax -- <reason>`.
 If your config already sets `no-restricted-syntax`, add the
-`ExportAllDeclaration` selector to its array, because ESLint replaces
-rather than merges a rule's options across config objects.
+`ExportAllDeclaration` selector, exemption included (the README shows it),
+to its array, because ESLint replaces rather than merges a rule's options
+across config objects.
 
 ---
 
