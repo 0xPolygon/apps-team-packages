@@ -282,7 +282,8 @@ code:
   `@ts-ignore` and `@ts-nocheck`
 - [`polygon/no-double-type-assertion`](#no-double-type-assertion)
 - `@eslint-community/eslint-comments/no-restricted-disable`: an inline
-  `eslint-disable` comment, bare or naming any rule above
+  `eslint-disable` comment, bare or naming any rule above (two forms get past
+  it; see **Not checked** below)
 
 They apply to `.ts`, `.tsx`, `.mts` and `.cts` files.
 
@@ -296,14 +297,25 @@ helper at that boundary.
 - a single assertion from `unknown` or `any` (`JSON.parse(raw) as User`);
   typescript-eslint's `no-unsafe-type-assertion` reports these and is left
   out for now (see [MIGRATION.md](./MIGRATION.md#what-30-does-not-check));
+- a single assertion to `never` (`x as never`), whose result fits any type;
+- two assertions that are not directly stacked: split across statements, or
+  with a comma, conditional, logical or assignment expression, a call or an
+  `await` between them (`(0, x as unknown) as T`);
+- an inline comment that gets past the disable ban: one that also disables
+  `@eslint-community/eslint-comments/no-restricted-disable` itself, or an
+  `/* eslint <rule>: "off" */` configuration comment, which is not an
+  `eslint-disable` comment. ESLint applies a disable comment to the report
+  about that same comment, so no rule can close this. If you want no inline
+  configuration at all, set `linterOptions: { noInlineConfig: true }` in your
+  own config; otherwise look for `eslint-comments/` and `/* eslint` in review;
 - `.astro` frontmatter, which gets none of these rules.
 
 **Test-file allowance.** In files matching `**/*.{test,spec}.{ts,tsx,mts,cts}`
 or `**/{test,tests,__tests__}/**`, `no-explicit-any`, the five `no-unsafe-*`
-rules and `polygon/no-double-type-assertion` are off, inline disables of them
-are allowed, and `@ts-expect-error` is
+rules and `polygon/no-double-type-assertion` are off, and `@ts-expect-error` is
 allowed with a description, for mocking ergonomics. `no-non-null-assertion`
-stays on in tests. The globs are matched relative to the directory of the
+stays on in tests. Inline disables are not restricted in test files, for any
+rule, so a comment can still turn `no-non-null-assertion` off there. The globs are matched relative to the directory of the
 ESLint config in use, and the second one relaxes every file under any
 directory named `test`, `tests` or `__tests__`, at any depth, test or not.
 Test helpers outside them (such as `src/testing/`) count
