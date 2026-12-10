@@ -335,6 +335,38 @@ describe('inline disables of the type-safety rules', () => {
     ).to.include(reasonedDisable);
   });
 
+  describe('a malformed separator before the reason is no reason', () => {
+    // ESLint reads each of these as a rule named, say, `...no-explicit-any --`,
+    // so the `any` stays reported along with "rule not found"; the rule
+    // reports the disable as one with no reason.
+    for (const suffix of [
+      ' --',
+      ' -- ',
+      ' - legacy() ships no types',
+      ' \u2014 legacy() ships no types',
+      '\u2013legacy() ships no types',
+      '--legacy() ships no types'
+    ]) {
+      it(`reports \`${JSON.stringify(suffix)}\` after the rule name`, async () => {
+        expect(
+          await ruleIdsFor(
+            plant(`// eslint-disable-next-line @typescript-eslint/no-explicit-any${suffix}`),
+            productionFile
+          )
+        ).to.include(reasonedDisable);
+      });
+    }
+
+    it('does not read a plain hyphen after the name as a separator', async () => {
+      expect(
+        await ruleIdsFor(
+          plant('// eslint-disable-next-line @typescript-eslint/no-explicit-any-like'),
+          productionFile
+        )
+      ).to.not.include(reasonedDisable);
+    });
+  });
+
   it('reports a disable directive that suppresses nothing as an error in .js and .mjs files', async () => {
     for (const file of ['placeholder.js', 'placeholder.mjs']) {
       const messages = await ruleIdsFor(
