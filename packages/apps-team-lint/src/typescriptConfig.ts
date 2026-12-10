@@ -78,7 +78,7 @@ export function typescript(options?: TypeScriptOptions) {
         ],
         'polygon/no-double-type-assertion': 'error',
         'polygon/no-never-assertion': 'error',
-        // The rule always guards its own id, so `/* eslint-disable
+        // The rule never allows a disable of itself, so `/* eslint-disable
         // polygon/require-reasoned-disable */` cannot open the way for a
         // block disable of the others (its report sits before the comment,
         // where the comment does not reach), and neither can a configuration

@@ -474,7 +474,10 @@ alias, `never | never`, `string & number`); inside a pair (`x as never as T`)
 [`no-double-type-assertion`](#no-double-type-assertion) reports the pair
 instead. `x as unknown as never` is reported by both rules, so keeping it
 takes a disable that names both:
-`// eslint-disable-next-line polygon/no-double-type-assertion, polygon/no-never-assertion -- <why>`. Using `never` as a type (`(): never`,
+`// eslint-disable-next-line polygon/no-double-type-assertion, polygon/no-never-assertion -- <why>`.
+The other half: `x as never as T` is left to the double-assertion rule, so a
+config block that turns `no-double-type-assertion` off for a file and leaves
+`no-never-assertion` on lets that pair through unreported. Using `never` as a type (`(): never`,
 `Promise<never>`) is not an assertion and is not flagged.
 
 `as never` has honest uses: making TypeScript accept a value in a slot whose
@@ -497,7 +500,10 @@ written reason. Given the rules it guards (in `typescript()`, the
 
 - an `// eslint-disable-next-line` or `// eslint-disable-line` comment naming
   one of them without a `-- <reason>` after the rule names, or with a reason
-  shorter than ten characters (the minimum `@ts-expect-error` has too). A
+  shorter than ten characters, counted after the `--`. (`typescript()` asks
+  ten characters of a `@ts-expect-error` description too, but
+  typescript-eslint counts that description from just after the directive,
+  the ` -- ` included, so `// @ts-expect-error -- abcdefg` passes.) A
   `--` with nothing after it, a single `-` or an en or em dash in its place,
   or `--` with no space around it is no separator to ESLint, which reads it
   as part of the rule name; the rule reports it as a disable with no reason;
@@ -515,13 +521,14 @@ name, or an escape inside a quoted key of a configuration comment
 
 A rule listed under `{ never: [...] }` in its options may not be disabled in
 any form, with or without a reason. `typescript()` lists
-`@typescript-eslint/ban-ts-comment` there. The rule always guards its own
-id, whatever its options say. Disables of other rules are not looked at,
+`@typescript-eslint/ban-ts-comment` there. The rule itself may not be
+disabled either, whatever its options say: a line disable of it cannot take
+effect, since its reports sit before the comment. Disables of other rules are not looked at,
 whatever their form.
 
 Setting this rule's options in your own config replaces the whole list
 `typescript()` passes, its `{ never }` entry included (the rule's own id is
-guarded regardless).
+never-disabled regardless).
 The list is not exported, so to guard one more rule, copy it from
 [Type-safety rules](#type-safety-rules) and add yours:
 

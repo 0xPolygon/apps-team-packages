@@ -84,9 +84,11 @@ function beforeComment(comment: TSESTree.Comment): TSESTree.SourceLocation {
   return { start: { line: comment.loc.start.line, column: -1 }, end: comment.loc.end };
 }
 
-// The same minimum `typescript()` sets for a `@ts-expect-error` description,
-// so the two escapes ask for the same: enough to name a constraint, which
-// `-- x` or `-- .` does not.
+// Enough to name a constraint, which `-- x` or `-- .` does not. `typescript()`
+// sets the same number for a `@ts-expect-error` description, but
+// typescript-eslint counts that description from just after the directive,
+// the ` -- ` included, so seven characters of reason pass there; here the
+// ten are counted after the `--`.
 const minimumReasonLength = 10;
 
 // Measured as typescript-eslint's `ban-ts-comment` measures a description:
@@ -150,7 +152,7 @@ export const requireReasonedDisable = createRule<Option[], string>({
       shortReason:
         "The reason for disabling '{{ruleId}}' is too short: write at least {{minimumReasonLength}} characters after ` -- `, naming the constraint that forces it.",
       neverDisable:
-        "'{{ruleId}}' may not be disabled, with or without a reason. For a TypeScript error the language cannot avoid, put `// @ts-expect-error -- <why>` on the line above it."
+        "'{{ruleId}}' may not be disabled, with or without a reason. Change the code it reports instead; its own message says what it allows."
     },
     schema: {
       type: 'array',
@@ -172,18 +174,19 @@ export const requireReasonedDisable = createRule<Option[], string>({
   },
   defaultOptions: [],
   create(context) {
-    // The rule always guards its own id, whatever its options say: a
-    // configuration comment that replaces the options (`/* eslint
-    // polygon/require-reasoned-disable: ["error", "no-console"] */`) would
-    // otherwise run it guarding nothing of ours, and let a block disable
-    // through.
-    const guarded = new Set([
-      context.id,
-      ...context.options.flatMap((option) => (typeof option === 'string' ? [option] : []))
-    ]);
-    const never = new Set(
-      context.options.flatMap((option) => (typeof option === 'string' ? [] : option.never))
+    const guarded = new Set(
+      context.options.flatMap((option) => (typeof option === 'string' ? [option] : []))
     );
+    // The rule may never be disabled itself, whatever its options say: a
+    // line disable of it cannot take effect (its reports sit before the
+    // comment), a block disable would open the way for a block disable of the
+    // others, and a configuration comment that replaces its options
+    // (`/* eslint polygon/require-reasoned-disable: ["error", "no-console"] */`)
+    // would run it guarding nothing of ours.
+    const never = new Set([
+      context.id,
+      ...context.options.flatMap((option) => (typeof option === 'string' ? [] : option.never))
+    ]);
 
     for (const comment of context.sourceCode.getAllComments()) {
       const directive = parseDirective(comment);

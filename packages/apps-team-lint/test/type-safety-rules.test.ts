@@ -306,6 +306,14 @@ describe('inline disables of the type-safety rules', () => {
       }
     }
 
+    it('reports it with a malformed separator after the name', async () => {
+      // ESLint reads `ban-ts-comment --` as an unknown rule; the rule still
+      // reads it as ban-ts-comment, which may not be disabled.
+      expect(
+        await ruleIdsFor(plant(`// eslint-disable-next-line ${banTsComment} --`), productionFile)
+      ).to.include(reasonedDisable);
+    });
+
     it('reports a reasoned disable above @ts-ignore', async () => {
       const code =
         'declare function f(n: number): void;\n' +
