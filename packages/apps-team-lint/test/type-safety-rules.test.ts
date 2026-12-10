@@ -62,7 +62,8 @@ const snippets = {
   tsExpectErrorUndescribed:
     'declare function f(n: number): void;\n// @ts-expect-error\nf("x");\nexport {};\n',
   tsIgnore:
-    'declare function f(n: number): void;\n// @ts-ignore -- a reason does not make it allowed\nf("x");\nexport {};\n'
+    'declare function f(n: number): void;\n// @ts-ignore -- a reason does not make it allowed\nf("x");\nexport {};\n',
+  tsNoCheck: "// @ts-nocheck -- a reason does not make it allowed\nexport const n: number = 'x';\n"
 };
 
 describe('type-safety rules in production code', () => {
@@ -78,7 +79,8 @@ describe('type-safety rules in production code', () => {
     ['unsafeMemberAccess', '@typescript-eslint/no-unsafe-member-access'],
     ['unsafeReturn', '@typescript-eslint/no-unsafe-return'],
     ['tsExpectErrorUndescribed', '@typescript-eslint/ban-ts-comment'],
-    ['tsIgnore', '@typescript-eslint/ban-ts-comment']
+    ['tsIgnore', '@typescript-eslint/ban-ts-comment'],
+    ['tsNoCheck', '@typescript-eslint/ban-ts-comment']
   ];
 
   for (const [snippet, ruleId] of cases) {
@@ -142,6 +144,12 @@ describe('test-file allowance', () => {
       '@typescript-eslint/ban-ts-comment'
     );
   });
+
+  it('still reports @ts-nocheck', async () => {
+    expect(await ruleIdsFor(snippets.tsNoCheck, testFile)).to.include(
+      '@typescript-eslint/ban-ts-comment'
+    );
+  });
 });
 
 describe('.mts files', () => {
@@ -167,7 +175,6 @@ describe('inline disables of the type-safety rules', () => {
     '@typescript-eslint/no-unsafe-call',
     '@typescript-eslint/no-unsafe-member-access',
     '@typescript-eslint/no-unsafe-return',
-    '@typescript-eslint/ban-ts-comment',
     'polygon/no-double-type-assertion',
     'polygon/no-never-assertion'
   ];
@@ -224,6 +231,42 @@ describe('inline disables of the type-safety rules', () => {
         productionFile
       )
     ).to.include(reasonedDisable);
+  });
+
+  describe('ban-ts-comment may not be disabled in any form', () => {
+    const banTsComment = '@typescript-eslint/ban-ts-comment';
+
+    for (const [label, filePath] of [
+      ['production code', productionFile],
+      ['a test file', testFile]
+    ] as const) {
+      for (const directive of [
+        `// eslint-disable-next-line ${banTsComment}`,
+        `// eslint-disable-next-line ${banTsComment} -- the reason it is needed`,
+        `/* eslint-disable ${banTsComment} -- the reason */`
+      ]) {
+        it(`reports \`${directive}\` in ${label}`, async () => {
+          expect(await ruleIdsFor(plant(directive), filePath)).to.include(reasonedDisable);
+        });
+      }
+    }
+
+    it('reports a reasoned disable above @ts-ignore', async () => {
+      const code =
+        'declare function f(n: number): void;\n' +
+        `// eslint-disable-next-line ${banTsComment} -- legacy call, typed later\n` +
+        '// @ts-ignore\n' +
+        'f("x");\nexport {};\n';
+      expect(await ruleIdsFor(code, productionFile)).to.include(reasonedDisable);
+    });
+
+    it('reports a reasoned disable above @ts-nocheck', async () => {
+      const code =
+        `// eslint-disable-next-line ${banTsComment} -- legacy file, typed later\n` +
+        '// @ts-nocheck\n' +
+        "export const n: number = 'not a number';\n";
+      expect(await ruleIdsFor(code, productionFile)).to.include(reasonedDisable);
+    });
   });
 
   it('reports a block disable of require-reasoned-disable itself', async () => {

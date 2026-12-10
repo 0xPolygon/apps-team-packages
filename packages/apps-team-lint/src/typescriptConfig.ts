@@ -16,10 +16,15 @@ const typeSafetyRules = [
   '@typescript-eslint/no-unsafe-call',
   '@typescript-eslint/no-unsafe-member-access',
   '@typescript-eslint/no-unsafe-return',
-  '@typescript-eslint/ban-ts-comment',
   'polygon/no-double-type-assertion',
   'polygon/no-never-assertion'
 ];
+
+// Rules that may not be disabled in any form. A reasoned disable of
+// `ban-ts-comment` would admit `@ts-ignore`, and `@ts-nocheck`, which turns
+// the type checker off for the whole file; a TypeScript error the language
+// cannot avoid takes a described `@ts-expect-error` instead.
+const neverDisabledRules = ['@typescript-eslint/ban-ts-comment'];
 
 export interface TypeScriptOptions {
   tsconfigRootDir?: string;
@@ -82,7 +87,8 @@ export function typescript(options?: TypeScriptOptions) {
         'polygon/require-reasoned-disable': [
           'error',
           ...typeSafetyRules,
-          'polygon/require-reasoned-disable'
+          'polygon/require-reasoned-disable',
+          { never: neverDisabledRules }
         ],
         // Catches the partial-discard case in @polygonlabs/openapi-registry's
         // chainable API that the type-level `OperationsOf` brand can't detect.
