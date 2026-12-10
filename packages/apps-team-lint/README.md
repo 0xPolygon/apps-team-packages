@@ -321,8 +321,9 @@ helper at that boundary.
 or `**/{test,tests,__tests__}/**`, `no-explicit-any`, the five `no-unsafe-*`
 rules and `polygon/no-double-type-assertion` are off, and `@ts-expect-error` is
 allowed with a description, for mocking ergonomics. `no-non-null-assertion`
-stays on in tests. Inline disables are not restricted in test files, for any
-rule, so a comment can still turn `no-non-null-assertion` off there. The globs are matched relative to the directory of the
+stays on in tests. Inline disables of the relaxed rules are allowed in test
+files; disables of `no-non-null-assertion`, `ban-ts-comment` and the ban
+itself are still reported there. The globs are matched relative to the directory of the
 ESLint config in use, and the second one relaxes every file under any
 directory named `test`, `tests` or `__tests__`, at any depth, test or not.
 The allowance follows the file's name and directory only: a production module
