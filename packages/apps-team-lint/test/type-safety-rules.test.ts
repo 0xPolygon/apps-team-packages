@@ -332,6 +332,14 @@ describe('inline disables of the type-safety rules', () => {
     expect(await ruleIdsFor(code, productionFile)).to.include(reasonedDisable);
   });
 
+  it('reports a configuration comment that replaces its own options', async () => {
+    const code =
+      `/* eslint ${reasonedDisable}: ["error", "no-console"] */\n` +
+      '/* eslint-disable @typescript-eslint/no-explicit-any */\n' +
+      'export const a: any = 1;\n';
+    expect(await ruleIdsFor(code, productionFile)).to.include(reasonedDisable);
+  });
+
   it('reports a bare eslint-disable in production code and in a test file', async () => {
     for (const filePath of [productionFile, testFile]) {
       expect(await ruleIdsFor(plant('/* eslint-disable */'), filePath)).to.include(reasonedDisable);

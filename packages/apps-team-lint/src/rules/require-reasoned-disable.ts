@@ -172,9 +172,15 @@ export const requireReasonedDisable = createRule<Option[], string>({
   },
   defaultOptions: [],
   create(context) {
-    const guarded = new Set(
-      context.options.flatMap((option) => (typeof option === 'string' ? [option] : []))
-    );
+    // The rule always guards its own id, whatever its options say: a
+    // configuration comment that replaces the options (`/* eslint
+    // polygon/require-reasoned-disable: ["error", "no-console"] */`) would
+    // otherwise run it guarding nothing of ours, and let a block disable
+    // through.
+    const guarded = new Set([
+      context.id,
+      ...context.options.flatMap((option) => (typeof option === 'string' ? [option] : []))
+    ]);
     const never = new Set(
       context.options.flatMap((option) => (typeof option === 'string' ? [] : option.never))
     );

@@ -356,10 +356,11 @@ the issue that removes it; see [MIGRATION.md](./MIGRATION.md#adopting-30).
 - whether a reason is true: the rule checks that one is written, and review
   judges it;
 - a configuration comment that turns `polygon/require-reasoned-disable`
-  itself off (`/* eslint polygon/require-reasoned-disable: "off" */`): a rule
-  that is off does not run, so nothing in this package can report it; look
-  for it in review. A block disable of the rule is reported like that of any
-  other type-safety rule;
+  itself off or down to a warning
+  (`/* eslint polygon/require-reasoned-disable: "off" */`, or `"warn"`): a
+  rule that is off does not run, and a warning does not fail lint, so nothing
+  in this package can stop it; look for it in review. A block disable of the
+  rule, and a configuration comment that replaces its options, are reported;
 - `.astro` frontmatter, which gets none of these rules.
 
 **Test-file allowance.** In test code, `no-explicit-any`, `no-non-null-assertion`,
@@ -514,12 +515,13 @@ name, or an escape inside a quoted key of a configuration comment
 
 A rule listed under `{ never: [...] }` in its options may not be disabled in
 any form, with or without a reason. `typescript()` lists
-`@typescript-eslint/ban-ts-comment` there, and lists
-`polygon/require-reasoned-disable` among the rules it guards. Disables of
-other rules are not looked at, whatever their form.
+`@typescript-eslint/ban-ts-comment` there. The rule always guards its own
+id, whatever its options say. Disables of other rules are not looked at,
+whatever their form.
 
 Setting this rule's options in your own config replaces the whole list
-`typescript()` passes, its `{ never }` entry and the rule's own id included.
+`typescript()` passes, its `{ never }` entry included (the rule's own id is
+guarded regardless).
 The list is not exported, so to guard one more rule, copy it from
 [Type-safety rules](#type-safety-rules) and add yours:
 
@@ -537,7 +539,6 @@ The list is not exported, so to guard one more rule, copy it from
       '@typescript-eslint/no-unsafe-return',
       'polygon/no-double-type-assertion',
       'polygon/no-never-assertion',
-      'polygon/require-reasoned-disable',
       'your-plugin/your-rule',
       { never: ['@typescript-eslint/ban-ts-comment'] }
     ]

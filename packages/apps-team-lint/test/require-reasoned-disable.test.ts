@@ -217,6 +217,18 @@ ruleTester.run('require-reasoned-disable', requireReasonedDisable, {
       options: [guarded, { never: [other] }],
       errors: [{ messageId: 'neverDisable' }]
     })),
+    // The rule guards its own id whatever its options say. RuleTester
+    // registers the rule under test as `@rule-tester/<name>`.
+    {
+      code: code('/* eslint-disable @rule-tester/require-reasoned-disable */'),
+      options: [other],
+      errors: [{ messageId: 'wideDisable' }]
+    },
+    {
+      code: code(`/* eslint @rule-tester/require-reasoned-disable: ["error", "${other}"] */`),
+      options,
+      errors: [{ messageId: 'wideDisable' }]
+    },
     // Bare disables, every kind, with and without a reason.
     { code: code('/* eslint-disable */'), options, errors: [{ messageId: 'bareDisable' }] },
     {
