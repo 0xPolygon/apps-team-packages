@@ -194,7 +194,11 @@ Files matching `**/*.{test,spec}.{ts,tsx,mts,cts}` or `**/{test,tests,__tests__}
 (relative to the directory of the ESLint config that applies) relax these for
 mocking ergonomics. The second glob matches every file under any directory
 named `test`, `tests` or `__tests__`, at any depth, whether or not the file is
-a test: `src/routes/test/handler.ts` is relaxed too.
+a test: `src/routes/test/handler.ts` is relaxed too. The allowance follows
+the name and directory only, so a production module can opt into it by being
+named `*.test.ts` or placed under a `test/` directory, and nothing stops other
+production code importing it; review such names and paths outside your test
+suites.
 
 - `no-explicit-any` and all five `no-unsafe-*` rules are off;
 - `polygon/no-double-type-assertion` is off;
