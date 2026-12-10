@@ -90,7 +90,6 @@ async function withSchemasModule<T>(
   const moduleFile = join(dir, 'schemas.mjs');
   const key = '__inputSlotRegistrationTestExports';
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (globalThis as any)[key] = exportsMap;
     writeFileSync(
       moduleFile,
@@ -101,7 +100,6 @@ async function withSchemasModule<T>(
     return await fn(`file://${moduleFile}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     delete (globalThis as any)[key];
   }
 }
@@ -138,12 +136,9 @@ describe('registration-based input-slot naming', () => {
       if (!isQuery) return;
       // Registered codec ops are claimed by this plugin (excluded from
       // upstream tanstack emission) — proof the slots resolved.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       expect(isQuery({ id: 'getBlock' } as any)).to.equal(false);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       expect(isQuery({ id: 'listRecent' } as any)).to.equal(false);
       // The anonymous codec-free op is NOT claimed — it stays upstream's.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       expect(isQuery({ id: 'getPlain' } as any)).to.equal(undefined);
     });
 
