@@ -165,6 +165,20 @@ describe('inline disables of the type-safety rules', () => {
   it('does not report a disable of a rule outside the list', async () => {
     expect(await ruleIdsFor(plant('no-console'), productionFile)).to.not.include(restrictedDisable);
   });
+
+  it('reports a disable of the ban itself in production code', async () => {
+    expect(await ruleIdsFor(plant(restrictedDisable), productionFile)).to.include(
+      restrictedDisable
+    );
+  });
+
+  it('reports a disable of the ban placed above a disable of a type-safety rule', async () => {
+    const code =
+      `// eslint-disable-next-line ${restrictedDisable}\n` +
+      '// eslint-disable-next-line @typescript-eslint/no-explicit-any\n' +
+      'export const a: any = 1;\n';
+    expect(await ruleIdsFor(code, productionFile)).to.include(restrictedDisable);
+  });
 });
 
 describe('astro() with the type-safety rules', () => {

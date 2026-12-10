@@ -131,7 +131,7 @@ below lets you upgrade first and pay the errors down afterwards.
 | `@typescript-eslint/no-unsafe-member-access` | reading a member of an `any` value | off |
 | `@typescript-eslint/no-unsafe-return` | returning an `any` value | off |
 | `@typescript-eslint/ban-ts-comment` | `@ts-expect-error`, even with a description (as well as `@ts-ignore` and `@ts-nocheck`, as before) | allowed with a description |
-| `@eslint-community/eslint-comments/no-restricted-disable` | an inline `eslint-disable` comment, bare or naming any rule in this table | new |
+| `@eslint-community/eslint-comments/no-restricted-disable` | an inline `eslint-disable` comment, bare or naming any rule in this table, this rule included | new |
 | [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | a type assertion whose operand is itself a type assertion, through parentheses, `satisfies` or `!`: `x as unknown as T`, `<T><unknown>x`, `x as never as T`, `(x as unknown)! as T`; an inner `as const` is allowed. Also a single assertion to `never` (`x as never`, `<never>x`), whose result fits any type | new |
 
 The fix for each is to narrow rather than assert: validate untyped data with a
@@ -175,13 +175,17 @@ These still pass lint; review has to catch them:
   itself an assertion;
 - an assertion to an alias of `never` (`type N = never; x as N`), for the
   same reason;
-- an inline comment that gets past the disable ban: one that also disables
-  `@eslint-community/eslint-comments/no-restricted-disable` itself, or an
-  `/* eslint <rule>: "off" */` configuration comment, which is not an
-  `eslint-disable` comment. ESLint applies a disable comment to the report
-  about that same comment, so no rule can close this. If you want no inline
-  configuration at all, set `linterOptions: { noInlineConfig: true }` in your
-  own config; otherwise look for `eslint-comments/` and `/* eslint` in review;
+- an inline comment that gets past the disable ban. The ban reports a
+  disable of itself, including a `// eslint-disable-next-line` of the ban
+  placed above a disable of another rule. It cannot report one comment that
+  disables the ban and another rule at once, a `/* eslint-disable */` block
+  comment that names the ban (it also covers the report on itself), or an
+  `/* eslint <rule>: "off" */` configuration comment, which is not a disable
+  comment and turns the rule off before it runs. No lint rule can close these.
+  **To make the ban hold, set `linterOptions: { noInlineConfig: true }` in
+  your own config.** This package does not set it, because it also turns off
+  every other inline directive, such as a scoped disable for generated code;
+  without it, look for `eslint-comments/` and `/* eslint` in review;
 - `.astro` frontmatter, which gets none of the rules above (see below).
 
 ### Test files keep an allowance
