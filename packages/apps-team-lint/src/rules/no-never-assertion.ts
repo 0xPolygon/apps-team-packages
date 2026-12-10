@@ -55,7 +55,7 @@ export const noNeverAssertion = createRule({
     },
     messages: {
       neverAssertion:
-        'This asserts a value to `never`, which is assignable to every type, so it escapes type checking as fully as `as unknown as T`. Narrow the value instead: validate it (e.g. a Zod schema), guard it (`instanceof`, a type predicate), or fix the upstream type. If a third-party type forces it, isolate one assertion to the precise type in a typed helper at the boundary.'
+        'This asserts a value to `never`, which is assignable to every type, so it escapes type checking as fully as `as unknown as T`. First narrow or validate the value: a Zod schema, an `instanceof` guard or type predicate, or a fix to the upstream type. Where the language cannot express the type, prefer a single assertion to the precise type; if only `as never` works, keep this line with `// eslint-disable-next-line polygon/no-never-assertion -- <the constraint>`, naming what TypeScript cannot express.'
     },
     schema: []
   },
