@@ -101,13 +101,15 @@ export function typescript(options?: TypeScriptOptions) {
       // and double assertions are tolerated for mocking ergonomics, and so is
       // `as never`, which reaches as far as a double assertion: reporting it
       // here would only push a mock to `as unknown as T`.
-      // `no-non-null-assertion` stays on: the standard applies it to tests
-      // too. Each glob is paired with the TypeScript glob so the block never
+      // `no-non-null-assertion` is off too: a wrong `!` in a test throws and
+      // fails the test, which is what a test wants, while a guard per use adds
+      // ceremony to every case. Each glob is paired with the TypeScript glob so the block never
       // reaches a file the TypeScript plugin is not registered for.
       name: '@polygonlabs/apps-team-lint/typescript-test-allowance',
       files: testFiles.map((glob) => [tsFiles, glob]),
       rules: {
         '@typescript-eslint/no-explicit-any': 'off',
+        '@typescript-eslint/no-non-null-assertion': 'off',
         '@typescript-eslint/no-unsafe-argument': 'off',
         '@typescript-eslint/no-unsafe-assignment': 'off',
         '@typescript-eslint/no-unsafe-call': 'off',

@@ -114,6 +114,7 @@ describe('type-safety rules in production code', () => {
 describe('test-file allowance', () => {
   const relaxed: [keyof typeof snippets, string][] = [
     ['explicitAny', '@typescript-eslint/no-explicit-any'],
+    ['nonNull', '@typescript-eslint/no-non-null-assertion'],
     ['doubleUnknown', 'polygon/no-double-type-assertion'],
     ['doubleAny', 'polygon/no-double-type-assertion'],
     ['neverAssertion', 'polygon/no-never-assertion'],
@@ -129,12 +130,6 @@ describe('test-file allowance', () => {
       expect(await ruleIdsFor(snippets[snippet], testFile)).to.not.include(ruleId);
     });
   }
-
-  it('still reports a non-null assertion', async () => {
-    expect(await ruleIdsFor(snippets.nonNull, testFile)).to.include(
-      '@typescript-eslint/no-non-null-assertion'
-    );
-  });
 
   it('still reports an undescribed @ts-expect-error', async () => {
     expect(await ruleIdsFor(snippets.tsExpectErrorUndescribed, testFile)).to.include(

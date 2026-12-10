@@ -362,8 +362,9 @@ the issue that removes it; see [MIGRATION.md](./MIGRATION.md#adopting-30).
   other type-safety rule;
 - `.astro` frontmatter, which gets none of these rules.
 
-**Test-file allowance.** In test code, `no-explicit-any`, the five `no-unsafe-*`
-rules, `polygon/no-double-type-assertion` and `polygon/no-never-assertion` are
+**Test-file allowance.** In test code, `no-explicit-any`, `no-non-null-assertion`,
+the five `no-unsafe-*` rules, `polygon/no-double-type-assertion` and
+`polygon/no-never-assertion` are
 off, for mocking ergonomics. Test code is a file matching any of:
 
 - `**/*.{test,spec}.{ts,tsx,mts,cts}`;
@@ -373,7 +374,7 @@ off, for mocking ergonomics. Test code is a file matching any of:
   and `**/vitest.globalSetup.{ts,tsx,mts,cts}`: vitest setup files, by the
   names our repositories use (vitest itself has no default name).
 
-`no-non-null-assertion` and `ban-ts-comment` stay on, and a disable in a test
+`ban-ts-comment` stays on, and a disable in a test
 file needs a reason, as in production code. The globs are matched relative
 to the directory of the ESLint config in use, and the directory glob relaxes
 every file under any directory with one of those names, at any depth, test
