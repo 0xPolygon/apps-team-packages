@@ -4,4 +4,4 @@
 
 Validate the package list that `pnpm m ls --json` returns before reading it
 
-Output that is not an array of entries with a string `path` now fails with an error naming the repository, instead of a `TypeError` partway through building the changelog map.
+The output must be an array of entries, each with a string `path` (and a `name` that is a string or absent). Output of any other shape now aborts the run for that repository with an error that names its local clone path. Before, some of these shapes failed with a `TypeError` partway through building the changelog map, and others passed silently: an entry without a `name` was skipped whatever its `path`, and a non-string `name` was used as given.
