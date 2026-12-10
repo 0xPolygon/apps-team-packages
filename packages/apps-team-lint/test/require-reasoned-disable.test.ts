@@ -67,6 +67,17 @@ ruleTester.run('require-reasoned-disable', requireReasonedDisable, {
       options,
       errors: [{ messageId: 'missingReason' }]
     },
+    // A reason of whitespace only is no reason.
+    {
+      code: code(`// eslint-disable-next-line ${guarded} --   `),
+      options,
+      errors: [{ messageId: 'missingReason' }]
+    },
+    {
+      code: code(`/* eslint-disable-next-line ${guarded} --\t\t */`),
+      options,
+      errors: [{ messageId: 'missingReason' }]
+    },
     {
       // A reason given for the comment covers every rule it names; one rule
       // named among others without a reason is still reported.

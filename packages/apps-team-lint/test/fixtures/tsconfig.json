@@ -1,4 +1,6 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["**/*.ts", "**/*.mts"]
+  // TypeScript only takes `.tsx` inputs when a JSX mode is set.
+  "compilerOptions": { "jsx": "preserve" },
+  "include": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"]
 }

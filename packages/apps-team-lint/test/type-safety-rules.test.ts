@@ -25,6 +25,9 @@ const productionFile = resolve(fixtures, 'placeholder.ts');
 const testFile = resolve(fixtures, 'placeholder.spec.ts');
 const productionMtsFile = resolve(fixtures, 'placeholder.mts');
 const testMtsFile = resolve(fixtures, 'placeholder.spec.mts');
+const productionCtsFile = resolve(fixtures, 'placeholder.cts');
+const productionTsxFile = resolve(fixtures, 'component.tsx');
+const testDirectoryFile = resolve(fixtures, 'test', 'placeholder.ts');
 const reasonedDisable = 'polygon/require-reasoned-disable';
 
 async function ruleIdsFor(code: string, filePath: string) {
@@ -166,6 +169,28 @@ describe('.mts files', () => {
   });
 });
 
+describe('.cts and .tsx files', () => {
+  it('reports the type-safety rules in a .cts file', async () => {
+    expect(await ruleIdsFor(snippets.explicitAny, productionCtsFile)).to.include(
+      '@typescript-eslint/no-explicit-any'
+    );
+  });
+
+  it('reports the type-safety rules in a .tsx file', async () => {
+    expect(await ruleIdsFor(snippets.explicitAny, productionTsxFile)).to.include(
+      '@typescript-eslint/no-explicit-any'
+    );
+  });
+});
+
+describe('test directories', () => {
+  it('applies the test-file allowance to any file under a test/ directory', async () => {
+    expect(await ruleIdsFor(snippets.doubleUnknown, testDirectoryFile)).to.not.include(
+      'polygon/no-double-type-assertion'
+    );
+  });
+});
+
 describe('inline disables of the type-safety rules', () => {
   const guarded = [
     '@typescript-eslint/no-explicit-any',
@@ -296,6 +321,29 @@ describe('inline disables of the type-safety rules', () => {
       '/* eslint no-console: "off" */'
     ]) {
       expect(await ruleIdsFor(plant(directive), productionFile)).to.not.include(reasonedDisable);
+    }
+  });
+
+  it('reads a reason only after `--` with whitespace on both sides, as ESLint does', async () => {
+    // To ESLint `no-console--legacy` is one (unknown) rule name, not a rule
+    // and a reason, so the type-safety rule named first has no reason.
+    expect(
+      await ruleIdsFor(
+        plant('// eslint-disable-next-line @typescript-eslint/no-explicit-any, no-console--legacy'),
+        productionFile
+      )
+    ).to.include(reasonedDisable);
+  });
+
+  it('reports a disable directive that suppresses nothing as an error in .js and .mjs files', async () => {
+    for (const file of ['placeholder.js', 'placeholder.mjs']) {
+      const messages = await ruleIdsFor(
+        plant('// eslint-disable-next-line no-console -- nothing is logged here'),
+        resolve(fixtures, file)
+      );
+      expect(
+        messages.some((message) => message.startsWith('Unused eslint-disable directive'))
+      ).to.equal(true);
     }
   });
 
