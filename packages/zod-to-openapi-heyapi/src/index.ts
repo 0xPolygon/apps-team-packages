@@ -42,11 +42,11 @@
  * the SDK plugin's raw functions, which would collide on every operation
  * name). `@hey-api/openapi-ts` types the `plugins` slot as a closed union of
  * its own plugins, so this plugin's config does not fit it and needs
- * `as never` there, which `@polygonlabs/apps-team-lint` 3.0 reports: record
- * that one site in your lint baseline. `defineRegistryClientConfig` holds the
- * same assertion inside this package, recorded in this repository's lint
- * baseline until the plugin config is typed against hey-api's plugin
- * interface.
+ * `as never` there, which `@polygonlabs/apps-team-lint` 3.0 reports (its
+ * MIGRATION.md says how to keep that one line, with its reason).
+ * `defineRegistryClientConfig` holds the same assertion inside this package,
+ * where this package's ESLint config turns the rule off for this file until
+ * the plugin config is typed against hey-api's plugin interface.
  *
  * See README.md for usage details and the "what doesn't get handled"
  * constraints.
@@ -70,7 +70,6 @@ import { importFromConsumer } from './import-from-consumer.ts';
 
 /** Minimal structural type for the OpenAPI registry. */
 interface RegistryLike {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   definitions: any[];
 }
 
@@ -106,7 +105,6 @@ interface GeneratedMediaType {
 
 /** Minimal structural type for the generator class. */
 interface GeneratorClass {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   new (definitions: any[]): { generateDocument(info: object): GeneratedDocument };
 }
 
@@ -121,11 +119,9 @@ interface PluginLike {
   forEach(event: 'operation', callback: (event: { operation: IR.OperationObject }) => void): void;
   symbol(name: string, props?: Record<string, unknown>): Parameters<Dsl>[0];
   querySymbol(filter: Record<string, unknown>): Parameters<Dsl>[0] | undefined;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   referenceSymbol?(filter: Record<string, unknown>): any;
 
   getPlugin?(name: string): { config?: Record<string, unknown> } | undefined;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   node(node: any): void;
 }
 
@@ -462,7 +458,6 @@ export async function registryPlugin({
         // z.output<typeof Schema> as a type expression. Closure so each
         // call returns a fresh DSL node — re-using the same node has caused
         // double-rendered imports in some DSL paths.
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const zOutputOfSchema = (schemaName: string): any => {
           const sym = plugin.querySymbol({
             category: 'schema',
@@ -471,7 +466,6 @@ export async function registryPlugin({
             name: schemaName
           });
           if (!sym) throw new Error(`schema symbol missing for ${schemaName}`);
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           return (dsl.type(zSymbol as any).attr('output') as any).generic(dsl.type.query(dsl(sym)));
         };
 
@@ -1030,7 +1024,6 @@ interface EmitStatusKeyedAliasArgs {
   /** Symbol meta `role` for the union alias — `'response'` or `'error'`. */
   unionRole: 'response' | 'error';
   entries: StatusEntry[];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   zOutputOfSchema: (schemaName: string) => any;
 }
 
@@ -1053,17 +1046,13 @@ function emitStatusKeyedAlias({
 }: EmitStatusKeyedAliasArgs): void {
   const objType = dsl.type.object();
   for (const { status, schemaName } of entries) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     objType.prop(status, (p: any) => p.type(zOutputOfSchema(schemaName)));
   }
 
   const keyedSymbol = plugin.symbol(aliasName, {
     meta: { category: 'type', resource: 'operation', resourceId: opId, role }
   });
-  plugin.node(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (dsl.type.alias(keyedSymbol as any) as any).export().type(objType)
-  );
+  plugin.node((dsl.type.alias(keyedSymbol as any) as any).export().type(objType));
 
   // ${aliasName}[keyof ${aliasName}] — emitted as a string-named type
   // reference. `dsl.type.idx(base, index)` gives indexed-access; the index
@@ -1071,12 +1060,9 @@ function emitStatusKeyedAlias({
   const unionSymbol = plugin.symbol(unionAliasName, {
     meta: { category: 'type', resource: 'operation', resourceId: opId, role: unionRole }
   });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const baseRef = dsl.type(keyedSymbol as any);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const keyofRef = (dsl.type(keyedSymbol as any) as any).keyof();
   plugin.node(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (dsl.type.alias(unionSymbol as any) as any).export().type(dsl.type.idx(baseRef, keyofRef))
   );
 }
@@ -1289,7 +1275,6 @@ function collectInputSchemasFromRegistry({
   ): string | undefined => {
     if (!schema || typeof schema !== 'object') return undefined;
     if (!isLikelyZodType(schema)) return undefined;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const refId = getRefId(schema as any);
     if (refId) return refId;
 
@@ -1381,7 +1366,6 @@ interface EmitSdkWrapperArgs {
    */
   operation: IR.OperationObject;
   opId: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   zSymbol: any;
   /**
    * When defined, the op has at least one registered input schema and the
@@ -1399,14 +1383,12 @@ interface EmitSdkWrapperArgs {
    * the long-standing type/runtime divergence on the error path. When
    * undefined, no error decoding is wired.
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   errorTransformerSymbol: any;
 }
 
 interface EmitParseTransformerArgs {
   dsl: Dsl;
   plugin: PluginLike;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   zSymbol: any;
   opId: string;
   /** Distinct schema names from the bucket, in spec order. */
@@ -1415,7 +1397,6 @@ interface EmitParseTransformerArgs {
   transformerName: string;
   /** Symbol meta `role` — drives downstream lookup. */
   role: 'response' | 'error';
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   zOutputOfSchema: (schemaName: string) => any;
 }
 
@@ -1440,7 +1421,6 @@ function emitParseTransformer({
   transformerName,
   role,
   zOutputOfSchema
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
 }: EmitParseTransformerArgs): any {
   const schemaSymbols = schemaNames.map((schemaName) => {
     const sym = plugin.querySymbol({
@@ -1466,23 +1446,16 @@ function emitParseTransformer({
   // `z.union([A, B, ...]).parseAsync(data)`.
   const onlySchemaSymbol = schemaSymbols.length === 1 ? schemaSymbols[0] : undefined;
   const transformerBody = onlySchemaSymbol
-    ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      dsl(onlySchemaSymbol.sym as any)
+    ? dsl(onlySchemaSymbol.sym as any)
     : dsl(zSymbol)
         .attr('union')
-        .call(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          dsl.array(...schemaSymbols.map(({ sym }) => dsl(sym) as any)) as any
-        );
+        .call(dsl.array(...schemaSymbols.map(({ sym }) => dsl(sym) as any)) as any);
 
   // Return type — `Promise<z.output<typeof Schema>>` or
   // `Promise<z.output<typeof A> | z.output<typeof B> | ...>`.
   const outputs = schemaNames.map((s) => zOutputOfSchema(s));
   const unionType =
-    outputs.length === 1
-      ? outputs[0]
-      : // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (dsl.type.or as (...args: any[]) => unknown)(...outputs);
+    outputs.length === 1 ? outputs[0] : (dsl.type.or as (...args: any[]) => unknown)(...outputs);
 
   // Body statement(s), by role:
   //
@@ -1524,49 +1497,34 @@ function emitParseTransformer({
           `before emitParseTransformer for role 'response'. Plugin bug.`
       );
     }
-    transformerStatements =
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (dsl as any)
-        .try(parseCallExpr.return())
-        .catchArg('err')
-        .catch(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (dsl as any).throw(
-            dsl
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              .new(responseValidationSymbol as any)
-              .args(
-                dsl.as(
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  dsl('err') as any,
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  dsl.type(zodErrorTypeSymbol as any)
-                ),
-                dsl.id('data')
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              ) as any,
-            false
-          )
-        );
+    transformerStatements = (dsl as any)
+      .try(parseCallExpr.return())
+      .catchArg('err')
+      .catch(
+        (dsl as any).throw(
+          dsl
+            .new(responseValidationSymbol as any)
+            .args(
+              dsl.as(dsl('err') as any, dsl.type(zodErrorTypeSymbol as any)),
+              dsl.id('data')
+            ) as any,
+          false
+        )
+      );
   } else {
     transformerStatements = parseCallExpr.return();
   }
 
   plugin.node(
     dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .const(transformerSymbol as any)
       .export()
       .assign(
         dsl
           .func()
           .async()
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           .param('data', (p: any) => p.type(dsl.type('unknown')))
-          .returns(
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            dsl.type('Promise').generic(unionType as any) as any
-          )
+          .returns(dsl.type('Promise').generic(unionType as any) as any)
           .do(transformerStatements)
       )
   );
@@ -1692,9 +1650,7 @@ function emitSdkWrapper({
   // static narrow when they pin `<true, 'data'>` etc.
   if (!inputSlots && !errorTransformerSymbol) {
     const passthroughOptionsType = dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .type(optionsSymbol as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic(dsl.type(opDataSymbol as any))
       .generic('ThrowOnError');
     const wrapPassThroughSymbol = plugin.querySymbol({
@@ -1710,57 +1666,40 @@ function emitSdkWrapper({
     });
     let passthroughReturnTypeExpr: unknown | undefined;
     if (wrapPassThroughSymbol) {
-      const tDataExpr = responsesSymbol
-        ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          dsl.type(responsesSymbol as any)
-        : dsl.type('unknown');
+      const tDataExpr = responsesSymbol ? dsl.type(responsesSymbol as any) : dsl.type('unknown');
       passthroughReturnTypeExpr = dsl
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .type(wrapPassThroughSymbol as any)
         .generic(tDataExpr)
         .generic('ThrowOnError')
         .generic('TResponseStyle');
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const styleUnion = (dsl.type.or as (...args: any[]) => unknown)(
       dsl.type.literal('fields'),
       dsl.type.literal('data')
     );
     plugin.node(
       dsl
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .const(wrapperSymbol as any)
         .export()
         .assign(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           ((): any => {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             let f: any = dsl
               .func()
               .async()
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
               .generic('ThrowOnError', (g: any) => g.extends('boolean').default(false))
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
               .generic('TResponseStyle', (g: any) =>
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 (g as any).extends(styleUnion).default(dsl.type.literal('fields'))
               )
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
               .param('options', (p: any) =>
                 p.required(optionsRequired).type(passthroughOptionsType)
               );
             if (passthroughReturnTypeExpr) {
               f = f.returns(passthroughReturnTypeExpr);
-              const awaited = dsl
-                .type('Awaited')
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                .generic(passthroughReturnTypeExpr as any);
+              const awaited = dsl.type('Awaited').generic(passthroughReturnTypeExpr as any);
               return f.do(
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 (dsl as any).return(
                   dsl.as(
                     dsl.as(
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
                       (dsl(sdkSymbol as any).call('options') as any).await(),
                       dsl.type('unknown')
                     ),
@@ -1769,10 +1708,7 @@ function emitSdkWrapper({
                 )
               );
             }
-            return f.do(
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (dsl(sdkSymbol as any).call('options') as any).await().return()
-            );
+            return f.do((dsl(sdkSymbol as any).call('options') as any).await().return());
           })()
         )
     );
@@ -1780,11 +1716,8 @@ function emitSdkWrapper({
   }
 
   // ── ${Op}Input + ${opId}InputTransformer (codec-input ops only) ────────
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let inputSymbol: any | undefined;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let inputTransformerSymbol: any | undefined;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mergedOptionsCast: any | undefined;
   if (inputSlots) {
     type SlotKey = 'path' | 'query' | 'body' | 'headers';
@@ -1817,12 +1750,12 @@ function emitSdkWrapper({
       });
       if (!schemaSym) continue;
       const slotIsRequired = isSlotRequiredInOpData(operation, slot);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (overrideObj as any).prop(slot, (p: any) =>
-        p.required(slotIsRequired).type(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (dsl.type(zSymbol as any).attr('output') as any).generic(dsl.type.query(dsl(schemaSym)))
-        )
+        p
+          .required(slotIsRequired)
+          .type(
+            (dsl.type(zSymbol as any).attr('output') as any).generic(dsl.type.query(dsl(schemaSym)))
+          )
       );
     }
 
@@ -1832,28 +1765,21 @@ function emitSdkWrapper({
     const slotKeyUnion = (): unknown =>
       onlySlotEntry
         ? dsl.type.literal(onlySlotEntry[0])
-        : // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (dsl.type.or as (...args: any[]) => unknown)(
+        : (dsl.type.or as (...args: any[]) => unknown)(
             ...slotEntries.map(([slot]) => dsl.type.literal(slot))
           );
 
     const omitOpData = dsl
       .type('Omit')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic(dsl.type(opDataSymbol as any))
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic(slotKeyUnion() as any);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const inputTypeExpr = (dsl.type.and as (...args: any[]) => unknown)(omitOpData, overrideObj);
 
     inputSymbol = plugin.symbol(`${capitalizeFirst(opId)}Input`, {
       meta: { category: 'type', resource: 'operation', resourceId: opId, role: 'input' }
     });
-    plugin.node(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (dsl.type.alias(inputSymbol as any) as any).export().type(inputTypeExpr)
-    );
+    plugin.node((dsl.type.alias(inputSymbol as any) as any).export().type(inputTypeExpr));
 
     // ${opId}InputTransformer
     // Per-slot, conditional spread:
@@ -1884,23 +1810,19 @@ function emitSdkWrapper({
       if (!schemaSym) continue;
 
       const encodedSlotObject = dsl.object();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (encodedSlotObject as any).prop(
         slot,
         dsl(zSymbol)
           .attr('encode')
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           .call(dsl(schemaSym as any), dsl('input').attr(slot))
           .await()
       );
 
       const conditionalSlot = dsl
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .ternary(dsl('input').attr(slot).neq(dsl.id('undefined')) as any)
         .do(encodedSlotObject)
         .otherwise(dsl.object());
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (transformerObjBody as any).spread(conditionalSlot);
     }
     // Input transformer's parameter is `Pick<${Op}Input, slot1 | slot2 | ...>`
@@ -1909,10 +1831,8 @@ function emitSdkWrapper({
     // (the SDK function provides it as a literal), so the wrapper couldn't
     // pass `options` directly to the transformer. Picking only the read
     // slots keeps the call site clean.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const inputPickType = (dsl as any)
       .type('Pick')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic(dsl.type(inputSymbol as any))
       .generic(slotKeyUnion());
 
@@ -1926,16 +1846,13 @@ function emitSdkWrapper({
     });
     plugin.node(
       dsl
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .const(inputTransformerSymbol as any)
         .export()
         .assign(
           dsl
             .func()
             .async()
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             .param('input', (p: any) => p.type(inputPickType))
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             .do((transformerObjBody as any).return())
         )
     );
@@ -1952,17 +1869,12 @@ function emitSdkWrapper({
     // ThrowOnError to `boolean` and the SDK function's return type
     // widens, breaking downstream callers).
     const mergedOptions = dsl.object();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (mergedOptions as any).spread('options');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (mergedOptions as any).spread('transformed');
     const sdkOptionsTypeExpr = dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .type(optionsSymbol as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic(dsl.type(opDataSymbol as any))
       .generic('ThrowOnError');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     mergedOptionsCast = dsl.as(mergedOptions as any, sdkOptionsTypeExpr as any);
   }
 
@@ -1989,7 +1901,6 @@ function emitSdkWrapper({
   // any registered error schema) leave the wire-shape value untouched
   // rather than throwing, so non-throwing callers keep their no-throw
   // contract on malformed responses.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const wrapperOptionsTypeArg: any = inputSymbol ?? opDataSymbol;
   // `Options<TData, ThrowOnError>` from the SDK plugin's
   // `sdk.gen.ts` is a 3-generic alias that drops the upstream
@@ -2003,17 +1914,13 @@ function emitSdkWrapper({
   //
   //   await getX<true, 'data'>({ responseStyle: 'data' });
   const optionsTypeExpr = dsl
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .type(optionsSymbol as any)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .generic(dsl.type(wrapperOptionsTypeArg as any))
     .generic('ThrowOnError');
 
   // SDK call expression — identical at runtime regardless of input
   // encoding, only the argument shape changes.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sdkCallArg: any = mergedOptionsCast ?? dsl.id('options');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sdkCallExpr = (dsl(sdkSymbol as any).call(sdkCallArg) as any).await();
 
   const bodyStatements: unknown[] = [];
@@ -2022,7 +1929,6 @@ function emitSdkWrapper({
   if (inputTransformerSymbol) {
     bodyStatements.push(
       dsl.const('transformed').assign(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         dsl(inputTransformerSymbol as any)
           .call(
             optionsRequired
@@ -2032,7 +1938,6 @@ function emitSdkWrapper({
                 // undefined. Spread of undefined elsewhere is a no-op so
                 // `{ ...options, ...transformed }` is fine without the
                 // coalesce.
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 (dsl('options').coalesce(dsl.object()) as any)
           )
           .await()
@@ -2061,7 +1966,6 @@ function emitSdkWrapper({
     // `result` is declared with `let` outside the try so the body that
     // follows the catch can read it (a block-scoped `const result`
     // inside the try would be unreachable). The inner `try` assigns it.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     bodyStatements.push((dsl as any).let('result'));
 
     // throwOnError: true path. The SDK function threw — could be:
@@ -2099,9 +2003,7 @@ function emitSdkWrapper({
       throw new Error(`[zod-to-openapi-heyapi] ZodError type symbol missing — plugin bug`);
     }
     bodyStatements.push(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (dsl as any)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .try((dsl('result') as any).assign(sdkCallExpr))
         .catchArg('err')
         .catch(
@@ -2120,42 +2022,26 @@ function emitSdkWrapper({
                 RESPONSE_VALIDATION_ERROR_SYMBOL_KEY
               )
             )
-            .do(
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (dsl as any).throw('err', false)
-            ),
+            .do((dsl as any).throw('err', false)),
           dsl
             // err instanceof Error → wrap as TransportError and
             // re-throw, no parseAsync (request never reached the API;
             // nothing to validate).
             .if(instanceofErrorExpr(tsFactory.createIdentifier('err')))
             .do(
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
               (dsl as any).throw(
                 dsl
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   .new(transportSymbol as any)
-                  .args(
-                    dsl.as(
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      dsl('err') as any,
-                      dsl.type('Error')
-                    )
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  ) as any,
+                  .args(dsl.as(dsl('err') as any, dsl.type('Error'))) as any,
                 false
               )
             ),
           // err is a plain HTTP-body object → try parseAsync, wrap on
           // validation failure.
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (dsl as any).let('typedErr'),
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (dsl as any)
             .try(
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
               (dsl('typedErr') as any).assign(
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 dsl(errorTransformerSymbol as any)
                   .call('err')
                   .await()
@@ -2170,25 +2056,16 @@ function emitSdkWrapper({
               // in place to graft on `.cause`) keeps the body access
               // symmetric: `transportError.cause` and
               // `unknownError.body` are both one hop away.
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
               (dsl as any).throw(
                 dsl
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   .new(responseValidationSymbol as any)
                   .args(
-                    dsl.as(
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      dsl('validationError') as any,
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      dsl.type(zodErrorTypeSymbol as any)
-                    ),
+                    dsl.as(dsl('validationError') as any, dsl.type(zodErrorTypeSymbol as any)),
                     dsl.id('err')
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   ) as any,
                 false
               )
             ),
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (dsl as any).throw('typedErr', false)
         )
     );
@@ -2202,19 +2079,16 @@ function emitSdkWrapper({
     // type widens `error` to `${Op}Error | TransportError |
     // ResponseValidationError` so consumers see the three cases.
     bodyStatements.push(
-      dsl.const('errorBearing').assign(
-        dsl.as(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          dsl('result') as any,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (dsl.type.object() as any).prop(
-            'error',
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (p: any) => p.optional().type(dsl.type('unknown'))
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          ) as any
+      dsl
+        .const('errorBearing')
+        .assign(
+          dsl.as(
+            dsl('result') as any,
+            (dsl.type.object() as any).prop('error', (p: any) =>
+              p.optional().type(dsl.type('unknown'))
+            ) as any
+          )
         )
-      )
     );
     bodyStatements.push(
       // Gate the wrapper-error logic on the full 'fields'-style shape:
@@ -2332,24 +2206,17 @@ function emitSdkWrapper({
               dsl('errorBearing')
                 .attr('error')
                 .assign(
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  dsl.new(transportSymbol as any).args(
-                    dsl.as(
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      dsl('errorBearing').attr('error') as any,
-                      dsl.type('Error')
-                    )
-                  )
+                  dsl
+                    .new(transportSymbol as any)
+                    .args(dsl.as(dsl('errorBearing').attr('error') as any, dsl.type('Error')))
                 )
             )
             .otherwise(
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
               (dsl as any)
                 .try(
                   dsl('errorBearing')
                     .attr('error')
                     .assign(
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
                       dsl(errorTransformerSymbol as any)
                         .call(dsl('errorBearing').attr('error'))
                         .await()
@@ -2371,13 +2238,10 @@ function emitSdkWrapper({
                     .attr('error')
                     .assign(
                       dsl
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
                         .new(responseValidationSymbol as any)
                         .args(
                           dsl.as(
-                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
                             dsl('validationError') as any,
-                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
                             dsl.type(zodErrorTypeSymbol as any)
                           ),
                           dsl('errorBearing').attr('error')
@@ -2408,7 +2272,6 @@ function emitSdkWrapper({
   // to TS — a consumer reading `result.error.code` after a malformed
   // response gets `undefined` at runtime with no compile-time hint to
   // narrow first. The annotation forces the three-branch narrow.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let wrapperReturnTypeExpr: any | undefined;
   if (errorTransformerSymbol) {
     const wrapErrorsSymbol = plugin.querySymbol({
@@ -2445,15 +2308,10 @@ function emitSdkWrapper({
     // `WrapErrors`, which conditionally picks between the 'fields' and
     // 'data' return shapes — keeping the wrapper's static return in
     // step with hey-api's runtime in both styles.
-    const tDataExpr = responsesSymbol
-      ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        dsl.type(responsesSymbol as any)
-      : dsl.type('unknown');
+    const tDataExpr = responsesSymbol ? dsl.type(responsesSymbol as any) : dsl.type('unknown');
     wrapperReturnTypeExpr = dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .type(wrapErrorsSymbol as any)
       .generic(tDataExpr)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic(dsl.type(errorsSymbol as any))
       .generic('ThrowOnError')
       .generic('TResponseStyle');
@@ -2472,20 +2330,16 @@ function emitSdkWrapper({
 
       .generic(wrapperReturnTypeExpr);
     bodyStatements.push(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (dsl as any).return(dsl.as(dsl.as(dsl('result'), dsl.type('unknown')), awaitedReturnType))
     );
   }
 
   plugin.node(
     dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .const(wrapperSymbol as any)
       .export()
       .assign(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ((): any => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const styleUnion = (dsl.type.or as (...args: any[]) => unknown)(
             dsl.type.literal('fields'),
             dsl.type.literal('data')
@@ -2493,20 +2347,14 @@ function emitSdkWrapper({
           let f = dsl
             .func()
             .async()
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             .generic('ThrowOnError', (g: any) => g.extends('boolean').default(false))
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             .generic('TResponseStyle', (g: any) =>
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
               (g as any).extends(styleUnion).default(dsl.type.literal('fields'))
             )
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             .param('options', (p: any) => p.required(optionsRequired).type(optionsTypeExpr));
           if (wrapperReturnTypeExpr) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             f = (f as any).returns(wrapperReturnTypeExpr);
           }
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           return (f as any).do(...(bodyStatements as any[]));
         })()
       )
@@ -2655,7 +2503,6 @@ function emitWrapperErrorClasses({ dsl, plugin }: { dsl: Dsl; plugin: PluginLike
     className: 'ResponseValidationError',
     markerKey: RESPONSE_VALIDATION_ERROR_SYMBOL_KEY,
     superMessage: 'API response did not match the registered schema',
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     causeTypeExpr: dsl.type(zodErrorSymbol as any),
     extraField: {
       name: 'body',
@@ -2874,18 +2721,13 @@ function emitWrapPassThroughAlias({ dsl, plugin }: { dsl: Dsl; plugin: PluginLik
 
   plugin.node(
     dsl.type
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .alias(aliasSymbol as any)
       .export()
       .generic('TData')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic('ThrowOnError', (g: any) => g.extends('boolean'))
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic('TResponseStyle', (g: any) =>
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (g as any).extends(fieldsOrDataUnion).default(dsl.type.literal('fields'))
       )
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .type(conditional as any)
   );
 }
@@ -3051,19 +2893,14 @@ function emitWrapErrorsAlias({ dsl, plugin }: { dsl: Dsl; plugin: PluginLike }):
   // keep working without modification.
   plugin.node(
     dsl.type
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .alias(aliasSymbol as any)
       .export()
       .generic('TData')
       .generic('TError')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic('ThrowOnError', (g: any) => g.extends('boolean'))
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic('TResponseStyle', (g: any) =>
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (g as any).extends(fieldsOrDataUnion).default(dsl.type.literal('fields'))
       )
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .type(conditional as any)
   );
 }
@@ -3194,18 +3031,14 @@ function emitWrapperErrorClass({
 }: {
   dsl: Dsl;
   plugin: PluginLike;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   verrorSymbol: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   classSymbol: any;
   className: string;
   markerKey: string;
   superMessage: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   causeTypeExpr: any;
   extraField?: {
     name: string;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     typeExpr: any;
   };
   jsdoc?: ReadonlyArray<string>;
@@ -3241,12 +3074,9 @@ function emitWrapperErrorClass({
     )
   );
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let classBuilder: any = dsl
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .class(classSymbol as any)
     .export()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .extends(verrorSymbol as any);
 
   if (jsdoc && jsdoc.length > 0) {
@@ -3271,7 +3101,6 @@ function emitWrapperErrorClass({
     // `this.cause = cause` assignment in the constructor body is what
     // fixes that back up — same two-step dance VError's own
     // `shortMessage` / `info` fields use internally.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (f as any).readonly().type(causeTypeExpr)
   );
 
@@ -3283,7 +3112,6 @@ function emitWrapperErrorClass({
   // the same way: redeclare `name` as an own field with a literal
   // initializer, which is a legal readonly-field override.
   classBuilder = classBuilder.field('name', (f: unknown) =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (f as any).readonly().type('string').assign(dsl.literal(className))
   );
 
@@ -3295,7 +3123,6 @@ function emitWrapperErrorClass({
     // for source compatibility with the pre-VError shape.
     classBuilder = classBuilder.do(
       dsl.getter(extraField.name, (g: unknown) =>
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (g as any)
           .returns(extraField.typeExpr)
           .do(dsl.return(dsl('this').attr('info').attr(extraField.name)))
@@ -3305,10 +3132,8 @@ function emitWrapperErrorClass({
 
   plugin.node(
     classBuilder.init((i: unknown) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let init = (i as any).param('cause', (p: any) => p.type(causeTypeExpr));
       if (extraField) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         init = init.param(extraField.name, (p: any) => p.type(extraField.typeExpr));
       }
       // `super(message, { cause, info })` — real VError construction:
@@ -3319,13 +3144,10 @@ function emitWrapperErrorClass({
       // argument — VError's constructor only accepts `{ cause, info,
       // constructorOpt }`.
       const superOptions = dsl.object();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (superOptions as any).prop('cause', dsl.id('cause'));
       if (extraField) {
         const infoObject = dsl.object();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (infoObject as any).prop(extraField.name, dsl.id(extraField.name));
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (superOptions as any).prop('info', infoObject);
       }
       // The `this.cause = cause` reassignment is still required even
@@ -3456,10 +3278,8 @@ function emitTagGuard({
   // first-class DSL node).
   plugin.node(
     dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .const(guardSymbol as any)
       .export()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .assign(dsl(arrow) as any)
   );
 }
@@ -3576,10 +3396,8 @@ function emitUnionTagGuard({
 
   plugin.node(
     dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .const(guardSymbol as any)
       .export()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .assign(dsl(arrow) as any)
   );
 }
@@ -3595,13 +3413,9 @@ function emitUnionTagGuard({
  * forEach.
  */
 interface TanstackScaffoldState {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   queryOptionsSymbol?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   defaultErrorSymbol?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   createQueryKeySymbol?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   queryKeyTypeSymbol?: any;
 }
 
@@ -3685,14 +3499,11 @@ function scaffoldTanstack({
       // value is purely textual and won't change.
       `Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'>`
     ),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (dsl.type.object() as any).prop('_id', (p: any) => p.type('string'))
   );
   plugin.node(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (dsl.type.alias(queryKeyTypeSymbol as any) as any)
       .export()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic('TOptions', (g: any) => g.extends(optionsSymbol))
       .type(dsl.type.tuple(queryKeyEntryType))
   );
@@ -3711,9 +3522,7 @@ function scaffoldTanstack({
   // The returned tuple's element type — `QueryKey<TOptions>[0]`. Used both
   // as the `params` declaration's type and the return type. Re-built per use
   // because some DSL nodes can't be re-rendered.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const entryType = (): any =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (dsl.type(queryKeyTypeSymbol as any).generic('TOptions') as any).idx(0);
 
   const slotCopies: ReadonlyArray<readonly ['body' | 'headers' | 'path' | 'query']> = [
@@ -3723,55 +3532,47 @@ function scaffoldTanstack({
     ['query']
   ];
   plugin.node(
-    dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .const(createQueryKeySymbol as any)
-      .assign(
-        dsl
-          .func()
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .generic('TOptions', (g: any) => g.extends(optionsSymbol))
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .param('id', (p: any) => p.type('string'))
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .param('options', (p: any) => p.optional().type('TOptions'))
-          .returns(dsl.type.tuple(entryType()))
-          .do(
-            dsl
-              .const('params')
-              .type(entryType())
-              .assign(
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                (dsl.object() as any as any)
-                  .prop('_id', dsl.id('id'))
-                  .prop(
-                    'baseUrl',
-                    // options?.baseUrl || (options?.client ?? client).getConfig().baseUrl
-                    dsl('options')
-                      .attr('baseUrl')
-                      .optional()
+    dsl.const(createQueryKeySymbol as any).assign(
+      dsl
+        .func()
+        .generic('TOptions', (g: any) => g.extends(optionsSymbol))
+        .param('id', (p: any) => p.type('string'))
+        .param('options', (p: any) => p.optional().type('TOptions'))
+        .returns(dsl.type.tuple(entryType()))
+        .do(
+          dsl
+            .const('params')
+            .type(entryType())
+            .assign(
+              (dsl.object() as any as any)
+                .prop('_id', dsl.id('id'))
+                .prop(
+                  'baseUrl',
+                  // options?.baseUrl || (options?.client ?? client).getConfig().baseUrl
+                  dsl('options')
+                    .attr('baseUrl')
+                    .optional()
 
-                      .or(
-                        dsl('options')
-                          .attr('client')
-                          .optional()
-                          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                          .coalesce(dsl(clientSymbol as any))
-                          .attr('getConfig')
-                          .call()
-                          .attr('baseUrl')
-                      )
-                  )
-                  .as(entryType())
-              ),
-            ...slotCopies.map(([slot]) =>
-              dsl
-                .if(dsl('options').attr(slot).optional())
-                .do(dsl('params').attr(slot).assign(dsl('options').attr(slot)))
+                    .or(
+                      dsl('options')
+                        .attr('client')
+                        .optional()
+                        .coalesce(dsl(clientSymbol as any))
+                        .attr('getConfig')
+                        .call()
+                        .attr('baseUrl')
+                    )
+                )
+                .as(entryType())
             ),
-            dsl.return(dsl.array(dsl('params')))
-          )
-      )
+          ...slotCopies.map(([slot]) =>
+            dsl
+              .if(dsl('options').attr(slot).optional())
+              .do(dsl('params').attr(slot).assign(dsl('options').attr(slot)))
+          ),
+          dsl.return(dsl.array(dsl('params')))
+        )
+    )
   );
 }
 
@@ -3906,13 +3707,8 @@ function emitTanstackQueryFactory({
 
   // Options<${Op}Input> as a type expression — re-built per use because
   // some DSL nodes can't be re-rendered safely.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const optionsTypeExpr = (): any =>
-    dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .type(optionsSymbol as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .generic(dsl.type(inputSymbol as any));
+    dsl.type(optionsSymbol as any).generic(dsl.type(inputSymbol as any));
 
   // ── ${opId}QueryKey ─────────────────────────────────────────────────────
   // createQueryKey(opId, { ...options, ...encodedSlots } as
@@ -3931,7 +3727,6 @@ function emitTanstackQueryFactory({
 
   const buildEncodedOptions = (): unknown => {
     const obj = dsl.object();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (obj as any).spread('options');
     type SlotKey = 'path' | 'query' | 'body' | 'headers';
     const slotEntries: ReadonlyArray<readonly [SlotKey, string]> = (
@@ -3971,52 +3766,36 @@ function emitTanstackQueryFactory({
       // for the optional case; this keeps the emit uniform.
       const slotAccess = dsl('options').attr(slot).optional();
       const encodedSlotObject = dsl.object();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (encodedSlotObject as any).prop(
         slot,
         dsl(zSymbol)
           .attr('encode')
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           .call(dsl(schemaSym as any), dsl('options').attr(slot).optional())
       );
       const guard = slotAccess.neq(dsl.id('undefined'));
       const conditional = dsl
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .ternary(guard as any)
         .do(encodedSlotObject)
         .otherwise(dsl.object());
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (obj as any).spread(conditional);
     }
     return dsl.as(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       obj as any,
-      dsl
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .type(optionsSymbol as any)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .generic(dsl.type(opDataSymbol as any)) as any
+      dsl.type(optionsSymbol as any).generic(dsl.type(opDataSymbol as any)) as any
     );
   };
 
   plugin.node(
     dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .const(queryKeySymbol as any)
       .export()
       .assign(
         dsl
           .func()
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           .param('options', (p: any) => p.required(optionsRequired).type(optionsTypeExpr()))
           .do(
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             dsl(scaffold.createQueryKeySymbol as any)
-              .call(
-                dsl.literal(opId),
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                buildEncodedOptions() as any
-              )
+              .call(dsl.literal(opId), buildEncodedOptions() as any)
               .return()
           )
       )
@@ -4041,28 +3820,16 @@ function emitTanstackQueryFactory({
   });
 
   // Generic args for queryOptions: <Response, Error, Response, QueryKeyReturn>.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const responseTypeExpr = (): any => dsl.type(responseSymbol as any);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const errorTypeExpr = (): any =>
-    errorSymbol
-      ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        dsl.type(errorSymbol as any)
-      : // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        dsl.type(scaffold.defaultErrorSymbol as any);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    errorSymbol ? dsl.type(errorSymbol as any) : dsl.type(scaffold.defaultErrorSymbol as any);
   const queryKeyReturnExpr = (): any =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (dsl.type('ReturnType') as any).generic(dsl.type.query(dsl(queryKeySymbol as any)));
 
   const fetchObjectLiteral = dsl.object();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (fetchObjectLiteral as any).spread('options');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (fetchObjectLiteral as any).spread(dsl('queryKey').attr(0));
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (fetchObjectLiteral as any).prop('signal', dsl.id('signal'));
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (fetchObjectLiteral as any).prop('throwOnError', dsl.literal(true));
 
   // The cast bridges `Options<${Op}Input>` (path: bigint) and
@@ -4074,55 +3841,38 @@ function emitTanstackQueryFactory({
   // return error" overload, `data` becomes `T | undefined`, and `return
   // data` fails the queryFn's `Promise<T>` contract.
   const fetchArg = dsl.as(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     fetchObjectLiteral as any,
     dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .type(optionsSymbol as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic(dsl.type(opDataSymbol as any))
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .generic(dsl.type.literal(true)) as any
   );
 
   const queryFnBody = dsl
     .const()
     .object('data')
-    .assign(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (dsl(sdkSymbol as any).call(fetchArg as any) as any).await()
-    );
+    .assign((dsl(sdkSymbol as any).call(fetchArg as any) as any).await());
 
   const queryOptionsObject = dsl.object();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (queryOptionsObject as any).prop(
     'queryFn',
     dsl
       .func()
       .async()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .param((p: any) => p.object('queryKey', 'signal'))
       .do(queryFnBody, dsl.return(dsl.id('data')))
   );
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (queryOptionsObject as any).prop(
-    'queryKey',
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    dsl(queryKeySymbol as any).call('options')
-  );
+  (queryOptionsObject as any).prop('queryKey', dsl(queryKeySymbol as any).call('options'));
 
   plugin.node(
     dsl
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .const(optionsFnSymbol as any)
       .export()
       .assign(
         dsl
           .func()
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           .param('options', (p: any) => p.required(optionsRequired).type(optionsTypeExpr()))
           .do(
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             dsl(scaffold.queryOptionsSymbol as any)
               .call(queryOptionsObject)
               .generics(
