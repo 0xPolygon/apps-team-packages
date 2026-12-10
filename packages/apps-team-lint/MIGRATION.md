@@ -215,7 +215,10 @@ warning, see the README's note under
 
 The optional `typescript` peer is now `>=5.0.0 <6.1.0`, the range
 `typescript-eslint` itself supports, so TypeScript 6.0 no longer prints an
-unmet-peer warning.
+unmet-peer warning. The `typescript-eslint` and `@typescript-eslint/utils`
+dependencies now start at 8.58.0, the first release whose own `typescript`
+range includes 6.0, so an upgrade cannot keep an older locked copy that still
+warns.
 
 ### Adopting 3.0
 
