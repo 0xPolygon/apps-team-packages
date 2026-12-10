@@ -132,7 +132,8 @@ below lets you upgrade first and pay the errors down afterwards.
 | `@typescript-eslint/no-unsafe-return` | returning an `any` value | off |
 | `@typescript-eslint/ban-ts-comment` | `@ts-ignore` and `@ts-nocheck`, as before, and a `@ts-expect-error` whose description is shorter than ten characters | a description of any length |
 | [`polygon/require-reasoned-disable`](./README.md#require-reasoned-disable) | a disable of a rule in this table that has no `-- reason` after the rule name, or that is a block (`/* eslint-disable */`), file-wide or configuration comment; a bare disable naming no rule | new |
-| [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | a type assertion whose operand is itself a type assertion, through parentheses, `satisfies` or `!`: `x as unknown as T`, `<T><unknown>x`, `x as never as T`, `(x as unknown)! as T`; an inner `as const` is allowed. Also a single assertion to `never` (`x as never`, `<never>x`), whose result fits any type | new |
+| [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | a type assertion whose operand is itself a type assertion, through parentheses, `satisfies` or `!`: `x as unknown as T`, `<T><unknown>x`, `x as never as T`, `(x as unknown)! as T`; an inner `as const` is allowed | new |
+| [`polygon/no-never-assertion`](./README.md#no-never-assertion) | a single assertion to `never` (`x as never`, `<never>x`), whose result fits any type | new |
 
 `recommended()` now sets `linterOptions.reportUnusedDisableDirectives` to
 `'error'` for every file it lints, JavaScript as well as TypeScript: a disable
@@ -164,7 +165,8 @@ reports that line. Use the package's `defineRegistryClientConfig()` instead:
 it returns a typed `UserConfig`, so your config needs no assertion. If you
 must assemble the plugin list yourself, `@hey-api/openapi-ts` types its
 `plugins` slot as a closed union of its own plugins, so the assertion is
-still needed there: record that one line in your lint baseline.
+still needed there: keep that one line with a reason,
+`// eslint-disable-next-line polygon/no-never-assertion -- <the reason>`.
 
 These rules now apply to `.mts` and `.cts` files as well as `.ts` and `.tsx`.
 
@@ -204,7 +206,7 @@ production code importing it; review such names and paths outside your test
 suites.
 
 - `no-explicit-any` and all five `no-unsafe-*` rules are off;
-- `polygon/no-double-type-assertion` is off.
+- `polygon/no-double-type-assertion` and `polygon/no-never-assertion` are off.
 
 `ban-ts-comment` and `polygon/require-reasoned-disable` apply in test files as
 in production code.
