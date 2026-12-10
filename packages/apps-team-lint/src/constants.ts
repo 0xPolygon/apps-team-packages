@@ -3,6 +3,11 @@ export const internalPattern = '^@(polygonlabs|maticnetwork|agglayer|0xsequence|
 export const allCodeFiles = '**/*.{ts,tsx,js,jsx,mjs,cjs}';
 export const tsFiles = '**/*.{ts,tsx}';
 
+// Test files, where the team standard allows `any`, unsafe `any` use and
+// double assertions for mocking ergonomics. Non-null assertions are NOT
+// relaxed here: the standard applies that ban to tests too.
+export const testFiles = ['**/*.{test,spec}.{ts,tsx}', '**/{test,tests,__tests__}/**'];
+
 // `.astro` frontmatter (the `---` fenced module) is matched directly; the
 // component's client-side `<script>` blocks are exposed by the Astro processor
 // as virtual files under a `<name>.astro/` path with a `.js`/`.ts` extension.

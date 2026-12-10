@@ -5,6 +5,7 @@ upgrading across multiple versions.
 
 | From | To | Section |
 | ---- | -- | ------- |
+| 2.x  | 3.0 | [2.x → 3.0](#2x--30) |
 | 1.x  | 2.0 | [1.x → 2.0](#1x--20) |
 | 0.x  | 1.0 | [0.x → 1.0](#0x--10) |
 
@@ -104,6 +105,106 @@ own, add `// eslint-disable-next-line no-restricted-syntax -- <reason>`.
 If your config already sets `no-restricted-syntax`, add the
 `ExportAllDeclaration` selector to its array, because ESLint replaces
 rather than merges a rule's options across config objects.
+
+---
+
+## 2.x → 3.0
+
+3.0 makes `typescript()` enforce the team standard's ban on type escape
+hatches. Most repositories will see new errors on upgrade; the adoption path
+below lets you upgrade first and pay the errors down afterwards.
+
+### Breaking: type-safety rules are errors
+
+`typescript()` now reports each of these at `'error'`:
+
+| Rule | What it reports | Was |
+| ---- | --------------- | --- |
+| `@typescript-eslint/no-explicit-any` | an explicit `any` type | warn |
+| `@typescript-eslint/no-non-null-assertion` | `value!` | off |
+| `@typescript-eslint/no-unsafe-argument` | passing an `any` value as an argument | off |
+| `@typescript-eslint/no-unsafe-assignment` | assigning an `any` value | off |
+| `@typescript-eslint/no-unsafe-call` | calling an `any` value | off |
+| `@typescript-eslint/no-unsafe-member-access` | reading a member of an `any` value | off |
+| `@typescript-eslint/no-unsafe-return` | returning an `any` value | off |
+| `@typescript-eslint/ban-ts-comment` | `@ts-expect-error`, even with a description (as well as `@ts-ignore` and `@ts-nocheck`, as before) | allowed with a description |
+| [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | asserting through `unknown` or `any`: `x as unknown as T`, `<T>(<unknown>x)`, `x as any as T` | new |
+
+The fix for each is to narrow rather than assert: validate untyped data with a
+Zod schema (`schema.parse(raw)` returns the typed value), guard with
+`instanceof` or a type predicate, or fix the upstream type. If a third-party
+type genuinely forces an assertion, keep one single assertion in a typed
+helper at that boundary.
+
+### Test files keep an allowance
+
+Files matching `**/*.{test,spec}.{ts,tsx}` or `**/{test,tests,__tests__}/**`
+(relative to the directory of the ESLint config that applies) relax these for
+mocking ergonomics:
+
+- `no-explicit-any` and all five `no-unsafe-*` rules are off;
+- `polygon/no-double-type-assertion` is off;
+- `@ts-expect-error` is allowed when it carries a description.
+
+`no-non-null-assertion` stays **on** in test files: narrow with a guard or a
+destructuring default there too.
+
+Test helpers that live elsewhere (for example `src/testing/`) are production
+code to these globs. If your repository has such a directory, add a block for
+it to your own config after `typescript()`.
+
+`astro()` turns the five `no-unsafe-*` rules off inside `<script>` blocks,
+whose extracted files have no type information, as it already did for the
+other type-aware rules. `.astro` templates and frontmatter never ran them.
+
+### Breaking: `eslint-plugin-jsx-a11y` is an optional peer dependency
+
+`eslint-plugin-jsx-a11y` declares an ESLint peer range that ends at 9, while
+this package requires ESLint 10. Shipping it as a dependency put an unmet-peer
+warning in every install, including repositories that never use it. It is now
+an optional peer dependency, needed only by `astro()` with accessibility on
+(the default). If you use `astro()`, add it yourself:
+
+```bash
+pnpm add -D eslint-plugin-jsx-a11y
+```
+
+Without it the accessibility rules cannot load; either install it or pass
+`astro({ a11y: false })`. Repositories that do not use `astro()` need do
+nothing. `frontend()` does not use it.
+
+ESLint 10 is still outside its declared peer range, so pnpm prints an
+unmet-peer warning for it; the rules run correctly on ESLint 10. To silence the
+warning, see the README's note under
+[Astro components](./README.md#astro-components).
+
+### `typescript` peer range
+
+The optional `typescript` peer is now `>=5.0.0 <6.1.0`, the range
+`typescript-eslint` itself supports, so TypeScript 6.0 no longer prints an
+unmet-peer warning.
+
+### Adopting 3.0
+
+1. Upgrade `@polygonlabs/apps-team-lint` to `^3.0.0` (and add
+   `eslint-plugin-jsx-a11y` if you use `astro()`).
+2. Run `pnpm exec eslint .` to see what the new rules report.
+3. If the count is too large to fix in the same pull request, record a
+   baseline with ESLint's bulk suppressions: `pnpm exec eslint . --suppress-all`
+   writes `eslint-suppressions.json`, which you commit. ESLint then fails only
+   on violations that are not in the file, so new code meets the rules at once.
+4. Pay the baseline down in later pull requests. After fixing entries, run
+   `pnpm exec eslint . --prune-suppressions` so the file shrinks; ESLint fails
+   on suppressions that no longer match until you do. Consider a CI check
+   that fails if any rule's suppressed count rises against the base branch,
+   so the baseline can only fall.
+
+This repository follows the same path for one file. The root
+`eslint-suppressions.json` holds a baseline for
+`packages/zod-to-openapi-heyapi/src/index.ts` only, whose `no-unsafe-*` errors
+(and one double assertion) come from the untyped hey-api DSL surface the plugin
+builds on. A follow-up change will put a typed wrapper over that DSL interface
+and remove the baseline.
 
 ---
 

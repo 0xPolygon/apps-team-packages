@@ -3,12 +3,16 @@
  * flat config registers under the `polygon` namespace. Rules are referenced
  * downstream as `polygon/<rule-name>`.
  *
- * Currently houses one rule, `no-discarded-typed-registry-chain`, which catches the
- * partial-discard case of the @polygonlabs/openapi-registry chainable API
- * that the type-level `OperationsOf` brand cannot detect.
+ * Houses two rules:
+ * - `no-discarded-typed-registry-chain`, which catches the partial-discard
+ *   case of the @polygonlabs/openapi-registry chainable API that the
+ *   type-level `OperationsOf` brand cannot detect;
+ * - `no-double-type-assertion`, the team standard's ban on asserting through
+ *   `unknown` or `any` in production code.
  */
 
 import { noDiscardedChain } from './rules/no-discarded-typed-registry-chain.ts';
+import { noDoubleTypeAssertion } from './rules/no-double-type-assertion.ts';
 
 export const polygonPlugin = {
   meta: {
@@ -16,6 +20,7 @@ export const polygonPlugin = {
     version: '2.0.2'
   },
   rules: {
-    'no-discarded-typed-registry-chain': noDiscardedChain
+    'no-discarded-typed-registry-chain': noDiscardedChain,
+    'no-double-type-assertion': noDoubleTypeAssertion
   }
 };
