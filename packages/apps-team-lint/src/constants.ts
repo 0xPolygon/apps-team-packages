@@ -3,9 +3,8 @@ export const internalPattern = '^@(polygonlabs|maticnetwork|agglayer|0xsequence|
 export const allCodeFiles = '**/*.{ts,tsx,js,jsx,mjs,cjs}';
 export const tsFiles = '**/*.{ts,tsx,mts,cts}';
 
-// Test files, where the team standard allows `any`, unsafe `any` use and
-// double assertions for mocking ergonomics. Non-null assertions are NOT
-// relaxed here: the standard applies that ban to tests too.
+// Test files, where the team standard allows `any`, unsafe `any` use, double
+// assertions and non-null assertions for mocking ergonomics.
 //
 // Besides test files and test directories, this covers the other places test
 // code lives: `e2e/` (the end-to-end tier's package), `__fixtures__/` and

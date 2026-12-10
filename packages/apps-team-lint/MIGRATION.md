@@ -251,7 +251,8 @@ named `*.test.ts` or placed under a `test/` directory, and nothing stops other
 production code importing it; review such names and paths outside your test
 suites.
 
-- `no-explicit-any` and all five `no-unsafe-*` rules are off;
+- `no-explicit-any`, `no-non-null-assertion` and all five `no-unsafe-*` rules
+  are off;
 - `polygon/no-double-type-assertion` and `polygon/no-never-assertion` are off.
 
 `ban-ts-comment` and `polygon/require-reasoned-disable` apply in test files as
@@ -262,8 +263,12 @@ disable of it would admit `@ts-ignore`, and `@ts-nocheck`, which turns the type
 checker off for the whole file. Where TypeScript reports an error the language
 cannot avoid, use `// @ts-expect-error -- <why>`.
 
-`no-non-null-assertion` stays **on** in test files: narrow with a guard or a
-destructuring default there too.
+`no-non-null-assertion` is off in test files: a wrong `!` in a test throws and
+fails the test, which is what a test wants. Where a testing library offers a
+throwing query (`getByTestId` rather than `queryByTestId(...)!`), it is still
+the better code. An existing `eslint-disable` for it in a test file now
+disables nothing and is reported as unused, like the `no-explicit-any` ones
+below.
 
 Test helpers that live elsewhere (for example `src/testing/`) are production
 code to these globs. If your repository has such a directory, add a block for
