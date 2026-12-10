@@ -24,12 +24,13 @@
  * own `linterOptions.reportUnusedDisableDirectives` to `'error'`.
  *
  * The comments are read with `sourceCode.getAllComments()`, the documented
- * comment API for rules, and parsed with ESLint's own directive grammar: the
- * directive is the first word of the comment, a line comment can only carry
- * the `-line` and `-next-line` forms, and the reason is whatever follows the
- * first ` -- ` (two or more dashes with whitespace on both sides).
- * `SourceCode#getDisableDirectives()` would do the parsing, but ESLint
- * documents it only for language implementers, not for rules.
+ * comment API for rules, and parsed as ESLint parses them: the directive is
+ * the first word of the comment, a line comment can only carry the `-line`
+ * and `-next-line` forms, the reason is whatever follows the first ` -- ` (two
+ * or more dashes with whitespace on both sides), and each rule name may be
+ * quoted. `SourceCode#getDisableDirectives()` would do the parsing, but ESLint
+ * documents it only for language implementers, not for rules, and does not
+ * export its comment parser, so the parsing is mirrored here.
  */
 
 import type { TSESTree } from '@typescript-eslint/utils';
@@ -94,9 +95,15 @@ function parseDirective(comment: TSESTree.Comment): Directive | null {
     return { kind: label, ruleIds, reason };
   }
 
+  // As ESLint reads the list (`ConfigCommentParser#parseListConfig` in
+  // `@eslint/plugin-kit`): split on commas, trim, and strip one pair of
+  // matching quotes, so `'rule'` and `"rule"` name the rule just as `rule`
+  // does.
   const ruleIds = directivePart
     .split(',')
-    .map((ruleId) => ruleId.trim())
+    .map((ruleId) =>
+      ruleId.trim().replace(/^(?<quote>['"]?)(?<ruleId>.*)\k<quote>$/su, '$<ruleId>')
+    )
     .filter((ruleId) => ruleId !== '');
   return { kind: label, ruleIds, reason };
 }

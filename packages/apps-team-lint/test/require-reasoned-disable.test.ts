@@ -32,6 +32,11 @@ ruleTester.run('require-reasoned-disable', requireReasonedDisable, {
     { code: code(`// eslint-disable-next-line ${guarded} -- the reason`), options },
     { code: `const a = 1; // eslint-disable-line ${guarded} -- the reason\n`, options },
     { code: `const a = 1; /* eslint-disable-line ${guarded} -- the reason */\n`, options },
+    // A quoted rule name, as ESLint accepts it, with a reason.
+    { code: code(`// eslint-disable-next-line '${guarded}' -- the reason`), options },
+    { code: code(`// eslint-disable-next-line "${guarded}" -- the reason`), options },
+    { code: `const a = 1; // eslint-disable-line '${guarded}' -- the reason\n`, options },
+    { code: `const a = 1; // eslint-disable-line "${guarded}" -- the reason\n`, options },
     // Re-enabling is never an escape, with or without a reason.
     { code: code(`/* eslint-enable ${guarded} */`), options },
     { code: code(`/* eslint-enable ${guarded} -- the reason */`), options },
@@ -72,6 +77,30 @@ ruleTester.run('require-reasoned-disable', requireReasonedDisable, {
       options,
       errors: [{ messageId: 'missingReason' }]
     },
+    // A quoted rule name is the same rule to ESLint, so it is the same here:
+    // one-line forms without a reason, block forms with or without one.
+    ...["'", '"'].flatMap((q) => [
+      {
+        code: code(`// eslint-disable-next-line ${q}${guarded}${q}`),
+        options,
+        errors: [{ messageId: 'missingReason' }]
+      },
+      {
+        code: `const a = 1; // eslint-disable-line ${q}${guarded}${q}\n`,
+        options,
+        errors: [{ messageId: 'missingReason' }]
+      },
+      {
+        code: code(`/* eslint-disable ${q}${guarded}${q} */`),
+        options,
+        errors: [{ messageId: 'wideDisable' }]
+      },
+      {
+        code: code(`/* eslint-disable ${other}, ${q}${guarded}${q} -- the reason */`),
+        options,
+        errors: [{ messageId: 'wideDisable' }]
+      }
+    ]),
     // Guarded rule, block or file-wide forms, with and without a reason.
     {
       code: code(`/* eslint-disable ${guarded} */`),
