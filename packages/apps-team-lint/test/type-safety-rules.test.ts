@@ -25,7 +25,7 @@ const productionFile = resolve(fixtures, 'placeholder.ts');
 const testFile = resolve(fixtures, 'placeholder.spec.ts');
 const productionMtsFile = resolve(fixtures, 'placeholder.mts');
 const testMtsFile = resolve(fixtures, 'placeholder.spec.mts');
-const restrictedDisable = '@eslint-community/eslint-comments/no-restricted-disable';
+const reasonedDisable = 'polygon/require-reasoned-disable';
 
 async function ruleIdsFor(code: string, filePath: string) {
   const overrideConfig = [
@@ -57,7 +57,11 @@ const snippets = {
   unsafeMemberAccess: 'declare const v: any;\nexport const n = v.x;\n',
   unsafeReturn: 'declare const v: any;\nexport function f(): number {\n  return v;\n}\n',
   tsExpectError:
-    'declare function f(n: number): void;\n// @ts-expect-error -- pins that a string is refused\nf("x");\nexport {};\n'
+    'declare function f(n: number): void;\n// @ts-expect-error -- pins that a string is refused\nf("x");\nexport {};\n',
+  tsExpectErrorUndescribed:
+    'declare function f(n: number): void;\n// @ts-expect-error\nf("x");\nexport {};\n',
+  tsIgnore:
+    'declare function f(n: number): void;\n// @ts-ignore -- a reason does not make it allowed\nf("x");\nexport {};\n'
 };
 
 describe('type-safety rules in production code', () => {
@@ -71,7 +75,8 @@ describe('type-safety rules in production code', () => {
     ['unsafeCall', '@typescript-eslint/no-unsafe-call'],
     ['unsafeMemberAccess', '@typescript-eslint/no-unsafe-member-access'],
     ['unsafeReturn', '@typescript-eslint/no-unsafe-return'],
-    ['tsExpectError', '@typescript-eslint/ban-ts-comment']
+    ['tsExpectErrorUndescribed', '@typescript-eslint/ban-ts-comment'],
+    ['tsIgnore', '@typescript-eslint/ban-ts-comment']
   ];
 
   for (const [snippet, ruleId] of cases) {
@@ -79,6 +84,18 @@ describe('type-safety rules in production code', () => {
       expect(await ruleIdsFor(snippets[snippet], productionFile)).to.include(ruleId);
     });
   }
+
+  it('allows a described @ts-expect-error', async () => {
+    expect(await ruleIdsFor(snippets.tsExpectError, productionFile)).to.not.include(
+      '@typescript-eslint/ban-ts-comment'
+    );
+  });
+
+  it('reports a @ts-expect-error whose description is shorter than ten characters', async () => {
+    const code =
+      'declare function f(n: number): void;\n// @ts-expect-error -- why\nf("x");\nexport {};\n';
+    expect(await ruleIdsFor(code, productionFile)).to.include('@typescript-eslint/ban-ts-comment');
+  });
 
   it('still reports `export *` with the type-safety rules on', async () => {
     expect(await ruleIdsFor("export * from './x.ts';\n", productionFile)).to.include(
@@ -96,8 +113,7 @@ describe('test-file allowance', () => {
     ['unsafeAssignment', '@typescript-eslint/no-unsafe-assignment'],
     ['unsafeCall', '@typescript-eslint/no-unsafe-call'],
     ['unsafeMemberAccess', '@typescript-eslint/no-unsafe-member-access'],
-    ['unsafeReturn', '@typescript-eslint/no-unsafe-return'],
-    ['tsExpectError', '@typescript-eslint/ban-ts-comment']
+    ['unsafeReturn', '@typescript-eslint/no-unsafe-return']
   ];
 
   for (const [snippet, ruleId] of relaxed) {
@@ -113,8 +129,15 @@ describe('test-file allowance', () => {
   });
 
   it('still reports an undescribed @ts-expect-error', async () => {
-    const code = 'declare function f(n: number): void;\n// @ts-expect-error\nf("x");\nexport {};\n';
-    expect(await ruleIdsFor(code, testFile)).to.include('@typescript-eslint/ban-ts-comment');
+    expect(await ruleIdsFor(snippets.tsExpectErrorUndescribed, testFile)).to.include(
+      '@typescript-eslint/ban-ts-comment'
+    );
+  });
+
+  it('still reports @ts-ignore', async () => {
+    expect(await ruleIdsFor(snippets.tsIgnore, testFile)).to.include(
+      '@typescript-eslint/ban-ts-comment'
+    );
   });
 });
 
@@ -133,7 +156,7 @@ describe('.mts files', () => {
 });
 
 describe('inline disables of the type-safety rules', () => {
-  const disabled = [
+  const guarded = [
     '@typescript-eslint/no-explicit-any',
     '@typescript-eslint/no-non-null-assertion',
     '@typescript-eslint/no-unsafe-argument',
@@ -144,53 +167,91 @@ describe('inline disables of the type-safety rules', () => {
     '@typescript-eslint/ban-ts-comment',
     'polygon/no-double-type-assertion'
   ];
-  const plant = (ruleId: string) => `// eslint-disable-next-line ${ruleId}\nexport const a = 1;\n`;
-  // The rules a test file may not disable either: the standard applies the
-  // non-null ban to tests, and a disable of ban-ts-comment would let
-  // `@ts-ignore` through.
-  const stillRestrictedInTests = [
-    '@typescript-eslint/no-non-null-assertion',
-    '@typescript-eslint/ban-ts-comment'
-  ];
+  const plant = (directive: string) => `${directive}\nexport const a = 1;\n`;
 
-  for (const ruleId of disabled) {
-    it(`reports a disable of ${ruleId} in production code`, async () => {
-      expect(await ruleIdsFor(plant(ruleId), productionFile)).to.include(restrictedDisable);
-    });
-
-    if (stillRestrictedInTests.includes(ruleId)) {
-      it(`reports a disable of ${ruleId} in a test file`, async () => {
-        expect(await ruleIdsFor(plant(ruleId), testFile)).to.include(restrictedDisable);
+  for (const ruleId of guarded) {
+    for (const [label, filePath] of [
+      ['production code', productionFile],
+      ['a test file', testFile]
+    ] as const) {
+      it(`reports an unreasoned next-line disable of ${ruleId} in ${label}`, async () => {
+        expect(
+          await ruleIdsFor(plant(`// eslint-disable-next-line ${ruleId}`), filePath)
+        ).to.include(reasonedDisable);
       });
-    } else {
-      it(`does not report a disable of ${ruleId} in a test file`, async () => {
-        expect(await ruleIdsFor(plant(ruleId), testFile)).to.not.include(restrictedDisable);
+
+      it(`does not report a reasoned next-line disable of ${ruleId} in ${label}`, async () => {
+        expect(
+          await ruleIdsFor(
+            plant(`// eslint-disable-next-line ${ruleId} -- the reason it is needed`),
+            filePath
+          )
+        ).to.not.include(reasonedDisable);
+      });
+
+      it(`reports a block disable of ${ruleId} in ${label}, even with a reason`, async () => {
+        expect(
+          await ruleIdsFor(plant(`/* eslint-disable ${ruleId} -- the reason */`), filePath)
+        ).to.include(reasonedDisable);
       });
     }
   }
 
-  it('reports a bare eslint-disable in production code', async () => {
+  it('reports an unreasoned same-line disable', async () => {
     expect(
-      await ruleIdsFor('/* eslint-disable */\nexport const a = 1;\n', productionFile)
-    ).to.include(restrictedDisable);
+      await ruleIdsFor(
+        'export const a: any = 1; // eslint-disable-line @typescript-eslint/no-explicit-any\n',
+        productionFile
+      )
+    ).to.include(reasonedDisable);
   });
 
-  it('does not report a disable of a rule outside the list', async () => {
-    expect(await ruleIdsFor(plant('no-console'), productionFile)).to.not.include(restrictedDisable);
-  });
-
-  it('reports a disable of the ban itself in production code', async () => {
-    expect(await ruleIdsFor(plant(restrictedDisable), productionFile)).to.include(
-      restrictedDisable
-    );
-  });
-
-  it('reports a disable of the ban placed above a disable of a type-safety rule', async () => {
+  it('allows a reasoned disable that suppresses a real report', async () => {
     const code =
-      `// eslint-disable-next-line ${restrictedDisable}\n` +
-      '// eslint-disable-next-line @typescript-eslint/no-explicit-any\n' +
+      '// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the reason it is needed\n' +
       'export const a: any = 1;\n';
-    expect(await ruleIdsFor(code, productionFile)).to.include(restrictedDisable);
+    expect(await ruleIdsFor(code, productionFile)).to.have.lengthOf(0);
+  });
+
+  it('reports a configuration comment that turns a type-safety rule off', async () => {
+    expect(
+      await ruleIdsFor(
+        plant('/* eslint "@typescript-eslint/no-explicit-any": "off" */'),
+        productionFile
+      )
+    ).to.include(reasonedDisable);
+  });
+
+  it('reports a bare eslint-disable in production code and in a test file', async () => {
+    for (const filePath of [productionFile, testFile]) {
+      expect(await ruleIdsFor(plant('/* eslint-disable */'), filePath)).to.include(reasonedDisable);
+      expect(await ruleIdsFor(plant('// eslint-disable-next-line'), filePath)).to.include(
+        reasonedDisable
+      );
+      expect(
+        await ruleIdsFor('export const a: any = 1; // eslint-disable-line\n', filePath)
+      ).to.include(reasonedDisable);
+    }
+  });
+
+  it('does not look at disables of other rules, whatever their form', async () => {
+    for (const directive of [
+      '// eslint-disable-next-line no-console',
+      '/* eslint-disable no-console */',
+      '/* eslint no-console: "off" */'
+    ]) {
+      expect(await ruleIdsFor(plant(directive), productionFile)).to.not.include(reasonedDisable);
+    }
+  });
+
+  it('reports a disable directive that suppresses nothing as an error', async () => {
+    const messages = await ruleIdsFor(
+      plant('// eslint-disable-next-line no-console -- nothing is logged here'),
+      productionFile
+    );
+    expect(
+      messages.some((message) => message.startsWith('Unused eslint-disable directive'))
+    ).to.equal(true);
   });
 });
 

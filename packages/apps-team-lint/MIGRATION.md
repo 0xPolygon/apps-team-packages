@@ -130,19 +130,33 @@ below lets you upgrade first and pay the errors down afterwards.
 | `@typescript-eslint/no-unsafe-call` | calling an `any` value | off |
 | `@typescript-eslint/no-unsafe-member-access` | reading a member of an `any` value | off |
 | `@typescript-eslint/no-unsafe-return` | returning an `any` value | off |
-| `@typescript-eslint/ban-ts-comment` | `@ts-expect-error`, even with a description (as well as `@ts-ignore` and `@ts-nocheck`, as before) | allowed with a description |
-| `@eslint-community/eslint-comments/no-restricted-disable` | an inline `eslint-disable` comment, bare or naming any rule in this table, this rule included | new |
+| `@typescript-eslint/ban-ts-comment` | `@ts-ignore` and `@ts-nocheck`, as before, and a `@ts-expect-error` whose description is shorter than ten characters | a description of any length |
+| [`polygon/require-reasoned-disable`](./README.md#require-reasoned-disable) | a disable of a rule in this table that has no `-- reason` after the rule name, or that is a block (`/* eslint-disable */`), file-wide or configuration comment; a bare disable naming no rule | new |
 | [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | a type assertion whose operand is itself a type assertion, through parentheses, `satisfies` or `!`: `x as unknown as T`, `<T><unknown>x`, `x as never as T`, `(x as unknown)! as T`; an inner `as const` is allowed. Also a single assertion to `never` (`x as never`, `<never>x`), whose result fits any type | new |
+
+`recommended()` now sets `linterOptions.reportUnusedDisableDirectives` to
+`'error'` for every file it lints, JavaScript as well as TypeScript: a disable
+directive that suppresses nothing fails lint (ESLint's default is a warning).
+This applies to every rule's directives, not only the type-safety rules, so a
+stale `eslint-disable` that you used to see as a warning is now an error.
+Delete it, or run `pnpm exec eslint . --fix`, which removes unused directives.
+Code generators often emit disable comments that suppress nothing in the
+output they produce; keep generated directories out of lint with `ignores`
+(for example `{ ignores: ['src/generated/**'] }`), or the upgrade fails on
+them.
 
 The fix for each is to narrow rather than assert: validate untyped data with a
 Zod schema (`schema.parse(raw)` returns the typed value), guard with
-`instanceof` or a type predicate, or fix the upstream type. If a third-party
-type genuinely forces an assertion, keep one single assertion in a typed
-helper at that boundary.
+`instanceof` or a type predicate, or fix the upstream type. Where the language
+cannot express the type, disable the rule on that one line with the reason:
+`// eslint-disable-next-line <rule> -- <the constraint>`. For example,
+TypeScript requires a mixin's constructor type to take `...args: any[]` (error
+TS2545 otherwise):
 
-One construct cannot be rewritten: TypeScript requires a mixin's constructor
-type to take `...args: any[]` (error TS2545 otherwise). Keep that type in one
-file and turn `no-explicit-any` off for that file in your own config.
+```ts
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- TS2545: a mixin constructor must take ...args: any[]
+type Constructor = new (...args: any[]) => object;
+```
 
 If you followed `@polygonlabs/zod-to-openapi-heyapi`'s earlier advice to
 write `registryPlugin({ ... }) as never` in your `openapi-ts.config.ts`, 3.0
@@ -153,10 +167,6 @@ must assemble the plugin list yourself, `@hey-api/openapi-ts` types its
 still needed there: record that one line in your lint baseline.
 
 These rules now apply to `.mts` and `.cts` files as well as `.ts` and `.tsx`.
-`typescript()` registers `@eslint-community/eslint-plugin-eslint-comments`
-(a new dependency) for the inline-disable rule; if your config already
-registers that plugin, register it under its own name,
-`@eslint-community/eslint-comments`, as its `recommended` config does.
 
 ### What 3.0 does not check
 
@@ -175,17 +185,10 @@ These still pass lint; review has to catch them:
   itself an assertion;
 - an assertion to an alias of `never` (`type N = never; x as N`), for the
   same reason;
-- an inline comment that gets past the disable ban. The ban reports a
-  disable of itself, including a `// eslint-disable-next-line` of the ban
-  placed above a disable of another rule. It cannot report one comment that
-  disables the ban and another rule at once, a `/* eslint-disable */` block
-  comment that names the ban (it also covers the report on itself), or an
-  `/* eslint <rule>: "off" */` configuration comment, which is not a disable
-  comment and turns the rule off before it runs. No lint rule can close these.
-  **To make the ban hold, set `linterOptions: { noInlineConfig: true }` in
-  your own config.** This package does not set it, because it also turns off
-  every other inline directive, such as a scoped disable for generated code;
-  without it, look for `eslint-comments/` and `/* eslint` in review;
+- whether a reason is true: `polygon/require-reasoned-disable` checks that
+  one is written, and review judges it;
+- a disable of `polygon/require-reasoned-disable` itself, which turns its
+  checks off for the lines it covers; look for it in review;
 - `.astro` frontmatter, which gets none of the rules above (see below).
 
 ### Test files keep an allowance
@@ -201,11 +204,10 @@ production code importing it; review such names and paths outside your test
 suites.
 
 - `no-explicit-any` and all five `no-unsafe-*` rules are off;
-- `polygon/no-double-type-assertion` is off;
-- inline `eslint-disable` comments for the relaxed rules are allowed; a
-  disable of `no-non-null-assertion`, `ban-ts-comment` or the ban itself is
-  still reported;
-- `@ts-expect-error` is allowed when it carries a description.
+- `polygon/no-double-type-assertion` is off.
+
+`ban-ts-comment` and `polygon/require-reasoned-disable` apply in test files as
+in production code.
 
 `no-non-null-assertion` stays **on** in test files: narrow with a guard or a
 destructuring default there too.
@@ -216,9 +218,8 @@ it to your own config after `typescript()`.
 
 Because the allowance turns `no-explicit-any` off in test files, an existing
 `eslint-disable` comment for `@typescript-eslint/no-explicit-any` in a test
-file now disables nothing, and ESLint reports it as an "Unused eslint-disable
-directive" warning. Delete those comments. If your `lint` script sets
-`--max-warnings`, count them before you upgrade.
+file now disables nothing, and ESLint reports it as an unused directive, which
+is an error. Delete those comments (`pnpm exec eslint . --fix` does).
 
 `astro()` turns the five `no-unsafe-*` rules off inside `<script>` blocks,
 whose extracted files have no type information, as it already did for the

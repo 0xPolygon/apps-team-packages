@@ -1,0 +1,159 @@
+/**
+ * Rule: `require-reasoned-disable`.
+ *
+ * Lets a type-safety rule be turned off for one line, and only with a written
+ * reason. Given the rule ids it guards as options, it reports:
+ *
+ * - an `eslint-disable-next-line` or `eslint-disable-line` comment naming one
+ *   of them with no `-- reason`;
+ * - an `/* eslint-disable *\/` block comment naming one of them, with or
+ *   without a reason: it turns the rule off for the rest of the file or up to
+ *   an `eslint-enable`, which is more than one line;
+ * - an `/* eslint <rule>: "off" *\/` (or `0`) configuration comment that turns
+ *   one of them off, for the same reason;
+ * - a bare disable that names no rule, in any form, because it turns these
+ *   rules off along with every other.
+ *
+ * Disables of any other rule are not looked at. That is why this is a rule of
+ * its own rather than a combination of `eslint-plugin-eslint-comments` rules:
+ * those either report a disable of a rule whatever its form
+ * (`no-restricted-disable`) or report a comment form, or a missing
+ * description, for every rule at once (`no-use`, `require-description`).
+ *
+ * An unused disable is not this rule's concern: `recommended()` sets ESLint's
+ * own `linterOptions.reportUnusedDisableDirectives` to `'error'`.
+ *
+ * The comments are read with `sourceCode.getAllComments()`, the documented
+ * comment API for rules, and parsed with ESLint's own directive grammar: the
+ * directive is the first word of the comment, a line comment can only carry
+ * the `-line` and `-next-line` forms, and the reason is whatever follows the
+ * first ` -- ` (two or more dashes with whitespace on both sides).
+ * `SourceCode#getDisableDirectives()` would do the parsing, but ESLint
+ * documents it only for language implementers, not for rules.
+ */
+
+import type { TSESTree } from '@typescript-eslint/utils';
+
+import { AST_TOKEN_TYPES, ESLintUtils } from '@typescript-eslint/utils';
+
+const createRule = ESLintUtils.RuleCreator(
+  (name) => `https://www.npmjs.com/package/@polygonlabs/apps-team-lint#${name}`
+);
+
+const directiveKinds = [
+  'eslint-disable-next-line',
+  'eslint-disable-line',
+  'eslint-disable',
+  'eslint'
+] as const;
+type DirectiveKind = (typeof directiveKinds)[number];
+
+function isDirectiveKind(label: string | undefined): label is DirectiveKind {
+  return directiveKinds.some((kind) => kind === label);
+}
+
+interface Directive {
+  kind: DirectiveKind;
+  ruleIds: string[];
+  reason: string;
+}
+
+const directivePattern =
+  /^\s*(eslint-disable-next-line|eslint-disable-line|eslint-disable|eslint)(?:\s|$)/u;
+
+// Reported one column before the comment, as eslint-plugin-eslint-comments
+// does: a bare `/* eslint-disable */` covers everything from its own start,
+// so a report placed on the comment would be suppressed by the comment.
+function beforeComment(comment: TSESTree.Comment): TSESTree.SourceLocation {
+  return { start: { line: comment.loc.start.line, column: -1 }, end: comment.loc.end };
+}
+
+function parseDirective(comment: TSESTree.Comment): Directive | null {
+  const match = directivePattern.exec(comment.value);
+  const label = match?.[1];
+  if (!isDirectiveKind(label)) return null;
+  const isLineForm = label === 'eslint-disable-line' || label === 'eslint-disable-next-line';
+  // ESLint ignores `// eslint-disable` and `// eslint rule: off`: only the
+  // `-line` forms are directives in a line comment.
+  if (comment.type === AST_TOKEN_TYPES.Line && !isLineForm) return null;
+
+  const rest = comment.value.slice(comment.value.indexOf(label) + label.length);
+  const [directivePart = '', ...reasonParts] = rest.split(/\s-{2,}\s/u);
+  const reason = reasonParts.join(' ').trim();
+
+  if (label === 'eslint') {
+    // A configuration comment: `rule-id: severity` or `rule-id: [severity,
+    // ...options]` pairs, keys and severities optionally quoted. Only the
+    // rules it turns off (`"off"` or `0`) are an escape; turning a rule on,
+    // or changing its options, is not.
+    const ruleIds = [
+      ...directivePart.matchAll(/["']?([^\s"',:[\]{}]+)["']?\s*:\s*\[?\s*["']?(\w+)["']?/gu)
+    ].flatMap(([, ruleId, severity]) =>
+      ruleId !== undefined && (severity === 'off' || severity === '0') ? [ruleId] : []
+    );
+    return { kind: label, ruleIds, reason };
+  }
+
+  const ruleIds = directivePart
+    .split(',')
+    .map((ruleId) => ruleId.trim())
+    .filter((ruleId) => ruleId !== '');
+  return { kind: label, ruleIds, reason };
+}
+
+export const requireReasonedDisable = createRule<string[], string>({
+  name: 'require-reasoned-disable',
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Allow a disable of the listed rules only on one line and only with a written reason, and disallow bare disables.'
+    },
+    messages: {
+      missingReason:
+        "Disabling '{{ruleId}}' needs a reason: add ` -- <why>` after the rule name, naming the constraint that forces it.",
+      wideDisable:
+        "'{{ruleId}}' may only be disabled for one line: use `// eslint-disable-next-line {{ruleId}} -- <why>` on the line that needs it. For a whole file, turn the rule off for that file in your ESLint config, with a comment saying why.",
+      bareDisable:
+        'A disable must name the rules it turns off: a bare disable also turns off the type-safety rules.'
+    },
+    schema: {
+      type: 'array',
+      items: { type: 'string' },
+      uniqueItems: true
+    }
+  },
+  defaultOptions: [],
+  create(context) {
+    const guarded = new Set(context.options);
+
+    for (const comment of context.sourceCode.getAllComments()) {
+      const directive = parseDirective(comment);
+      if (directive === null) continue;
+
+      if (directive.kind !== 'eslint' && directive.ruleIds.length === 0) {
+        context.report({ loc: beforeComment(comment), messageId: 'bareDisable' });
+        continue;
+      }
+
+      for (const ruleId of directive.ruleIds) {
+        if (!guarded.has(ruleId)) continue;
+        if (directive.kind === 'eslint' || directive.kind === 'eslint-disable') {
+          context.report({
+            loc: beforeComment(comment),
+            messageId: 'wideDisable',
+            data: { ruleId }
+          });
+        } else if (directive.reason === '') {
+          context.report({
+            loc: beforeComment(comment),
+            messageId: 'missingReason',
+            data: { ruleId }
+          });
+        }
+      }
+    }
+
+    return {};
+  }
+});
