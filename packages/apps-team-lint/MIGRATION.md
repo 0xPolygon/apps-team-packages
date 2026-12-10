@@ -202,8 +202,8 @@ an optional peer dependency, needed only by `astro()` with accessibility on
 pnpm add -D eslint-plugin-jsx-a11y
 ```
 
-Without it the accessibility rules cannot load; either install it or pass
-`astro({ a11y: false })`. Repositories that do not use `astro()` need do
+Without it the accessibility rules cannot load, and `astro()` throws an error
+that says so; either install it or pass `astro({ a11y: false })`. Repositories that do not use `astro()` need do
 nothing. `frontend()` does not use it.
 
 ESLint 10 is still outside its declared peer range, so pnpm prints an

@@ -4,6 +4,7 @@ import perfectionist from 'eslint-plugin-perfectionist';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+import { assertA11yPluginInstalled } from './a11yPeer.ts';
 import { astroFiles, astroScriptFiles, sortImportsOptions } from './constants.ts';
 
 export interface AstroOptions {
@@ -58,6 +59,7 @@ export function astro(options?: AstroOptions) {
         ...eslintPluginAstro.configs['jsx-a11y-recommended']
       ]
     : [...eslintPluginAstro.configs.recommended];
+  if (a11y) assertA11yPluginInstalled(pluginConfigs);
 
   return defineConfig([
     globalIgnores(['**/.astro']),
