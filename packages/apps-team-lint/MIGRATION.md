@@ -130,7 +130,7 @@ below lets you upgrade first and pay the errors down afterwards.
 | `@typescript-eslint/no-unsafe-call` | calling an `any` value | off |
 | `@typescript-eslint/no-unsafe-member-access` | reading a member of an `any` value | off |
 | `@typescript-eslint/no-unsafe-return` | returning an `any` value | off |
-| `@typescript-eslint/ban-ts-comment` | `@ts-ignore` and `@ts-nocheck`, as before, and a `@ts-expect-error` whose description is shorter than ten characters | a description of any length |
+| `@typescript-eslint/ban-ts-comment` | `@ts-ignore` and `@ts-nocheck`, as before, and a `@ts-expect-error` whose description is shorter than ten characters | a description of at least three characters (typescript-eslint's default) |
 | [`polygon/require-reasoned-disable`](./README.md#require-reasoned-disable) | a disable of a rule in this table that has no `-- reason` of at least ten characters after the rule name, or that is a block (`/* eslint-disable */`), file-wide or configuration comment; any disable of `ban-ts-comment`, with or without a reason; a bare disable naming no rule | new |
 | [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | a type assertion whose operand is itself a type assertion, through parentheses, `satisfies` or `!`: `x as unknown as T`, `<T><unknown>x`, `x as never as T`, `(x as unknown)! as T`; an inner `as const` is allowed | new |
 | [`polygon/no-never-assertion`](./README.md#no-never-assertion) | a single assertion to `never` (`x as never`, `<never>x`), whose result fits any type | new |
@@ -150,7 +150,7 @@ Fix each in this order (the messages of the two assertion rules give it in
 full, and `polygon/require-reasoned-disable`'s message for a disable without a
 reason starts from its first step): first narrow or
 validate (a Zod schema, where `schema.parse(raw)` returns the typed value; an
-`instanceof` guard or type predicate; or a fix to the upstream type); where
+`instanceof` guard or a type predicate that actually checks the value; or a fix to the upstream type); where
 the language cannot express the type, a single assertion to the precise type,
 or `as never` where nothing else fits; and if that is reported, disable the
 rule on that one line with the reason:
@@ -189,8 +189,14 @@ These still pass lint; review has to catch them:
   `await` between them (`(0, x as unknown) as T`). This is a known limit:
   the rule is syntactic and matches only an assertion whose operand is
   itself an assertion;
-- an assertion to an alias of `never` (`type N = never; x as N`), for the
-  same reason;
+- an assertion to any type that evaluates to `never` other than the keyword
+  itself: an alias (`type N = never; x as N`), `never | never`,
+  `string & number` or `Extract<string, number>`, for the same reason;
+- a generic cast helper (`function cast<T>(x: unknown): T { return x as T; }`),
+  whose one assertion is from `unknown`;
+- a type predicate or assertion function that checks nothing
+  (`(x: unknown): x is User => true`, or an `asserts x is User` function
+  with an empty body);
 - whether a reason is true: `polygon/require-reasoned-disable` checks that
   one is written, and review judges it;
 - a configuration comment that turns `polygon/require-reasoned-disable`

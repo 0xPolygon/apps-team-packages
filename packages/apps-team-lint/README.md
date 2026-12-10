@@ -290,7 +290,8 @@ They apply to `.ts`, `.tsx`, `.mts` and `.cts` files.
 The order of preference is:
 
 1. Narrow or validate: parse untyped data with a Zod schema, guard with
-   `instanceof` or a type predicate, or fix the upstream type.
+   `instanceof` or a type predicate that actually checks the value, or fix
+   the upstream type.
 2. Where the language cannot express the type, a single assertion to the
    precise type (`value as T`), or `as never` where nothing else fits.
 3. If what is left is still reported, keep that one line with a reason that
@@ -337,8 +338,14 @@ the issue that removes it; see [MIGRATION.md](./MIGRATION.md#adopting-30).
   `await` between them (`(0, x as unknown) as T`). This is a known limit:
   the rule is syntactic and matches only an assertion whose operand is
   itself an assertion;
-- an assertion to an alias of `never` (`type N = never; x as N`), for the
-  same reason;
+- an assertion to any type that evaluates to `never` other than the keyword
+  itself: an alias (`type N = never; x as N`), `never | never`,
+  `string & number` or `Extract<string, number>`, for the same reason;
+- a generic cast helper (`function cast<T>(x: unknown): T { return x as T; }`),
+  whose one assertion is from `unknown`;
+- a type predicate or assertion function that checks nothing
+  (`(x: unknown): x is User => true`, or an `asserts x is User` function
+  with an empty body);
 - whether a reason is true: the rule checks that one is written, and review
   judges it;
 - a configuration comment that turns `polygon/require-reasoned-disable`
@@ -431,9 +438,12 @@ const user = UserSchema.parse(body);
 Flags a single assertion to `never` (`x as never`, `<never>x`). `never` is
 assignable to every type, so `const user: User = body as never` escapes the
 check as fully as `body as unknown as User`, with one assertion. Only the
-`never` keyword is matched, not an alias of it; inside a pair
-(`x as never as T`) [`no-double-type-assertion`](#no-double-type-assertion)
-reports the pair instead. Using `never` as a type (`(): never`,
+`never` keyword is matched, not another type that evaluates to `never` (an
+alias, `never | never`, `string & number`); inside a pair (`x as never as T`)
+[`no-double-type-assertion`](#no-double-type-assertion) reports the pair
+instead. `x as unknown as never` is reported by both rules, so keeping it
+takes a disable that names both:
+`// eslint-disable-next-line polygon/no-double-type-assertion, polygon/no-never-assertion -- <why>`. Using `never` as a type (`(): never`,
 `Promise<never>`) is not an assertion and is not flagged.
 
 `as never` has honest uses: making TypeScript accept a value in a slot whose
@@ -472,6 +482,33 @@ any form, with or without a reason. `typescript()` lists
 `@typescript-eslint/ban-ts-comment` there, and lists
 `polygon/require-reasoned-disable` among the rules it guards. Disables of
 other rules are not looked at, whatever their form.
+
+Setting this rule's options in your own config replaces the whole list
+`typescript()` passes, its `{ never }` entry and the rule's own id included.
+The list is not exported, so to guard one more rule, copy it from
+[Type-safety rules](#type-safety-rules) and add yours:
+
+```js
+{
+  rules: {
+    'polygon/require-reasoned-disable': [
+      'error',
+      '@typescript-eslint/no-explicit-any',
+      '@typescript-eslint/no-non-null-assertion',
+      '@typescript-eslint/no-unsafe-argument',
+      '@typescript-eslint/no-unsafe-assignment',
+      '@typescript-eslint/no-unsafe-call',
+      '@typescript-eslint/no-unsafe-member-access',
+      '@typescript-eslint/no-unsafe-return',
+      'polygon/no-double-type-assertion',
+      'polygon/no-never-assertion',
+      'polygon/require-reasoned-disable',
+      'your-plugin/your-rule',
+      { never: ['@typescript-eslint/ban-ts-comment'] }
+    ]
+  }
+}
+```
 
 ```ts
 // flagged: no reason
