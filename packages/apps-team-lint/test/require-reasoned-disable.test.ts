@@ -40,9 +40,6 @@ ruleTester.run('require-reasoned-disable', requireReasonedDisable, {
     // Re-enabling is never an escape, with or without a reason.
     { code: code(`/* eslint-enable ${guarded} */`), options },
     { code: code(`/* eslint-enable ${guarded} -- the reason */`), options },
-    // A configuration comment that turns the rule on or sets its options.
-    { code: code(`/* eslint ${guarded}: "error" */`), options },
-    { code: code(`/* eslint ${guarded}: ["error"] */`), options },
     // Another rule: every kind, with and without a reason, is left alone.
     { code: code(`// eslint-disable-next-line ${other}`), options },
     { code: code(`// eslint-disable-next-line ${other} -- the reason`), options },
@@ -112,7 +109,36 @@ ruleTester.run('require-reasoned-disable', requireReasonedDisable, {
       options,
       errors: [{ messageId: 'wideDisable' }]
     },
-    // Configuration comments that turn the guarded rule off.
+    // Configuration comments that name the guarded rule, whatever severity
+    // or options they set: the configuration runs it at "error" already, so
+    // any inline setting can only loosen it.
+    {
+      code: code(`/* eslint ${guarded}: "error" */`),
+      options,
+      errors: [{ messageId: 'wideDisable' }]
+    },
+    {
+      code: code(`/* eslint ${guarded}: ["error"] */`),
+      options,
+      errors: [{ messageId: 'wideDisable' }]
+    },
+    {
+      code: code(`/* eslint ${guarded}: "warn" */`),
+      options,
+      errors: [{ messageId: 'wideDisable' }]
+    },
+    {
+      code: code(`/* eslint ${guarded}: 1 */`),
+      options,
+      errors: [{ messageId: 'wideDisable' }]
+    },
+    {
+      // An options-only change keeps "error" and still loosens the rule.
+      // `no-var` takes no options, so `no-console` is the guarded rule here.
+      code: code(`/* eslint ${other}: ["error", { "allow": ["log"] }] */`),
+      options: [other],
+      errors: [{ messageId: 'wideDisable' }]
+    },
     {
       code: code(`/* eslint ${guarded}: "off" */`),
       options,

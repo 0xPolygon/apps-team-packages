@@ -443,8 +443,9 @@ written reason. Given the rules it guards (in `typescript()`, the
   one of them without a `-- <reason>` after the rule names;
 - a `/* eslint-disable */` block comment naming one of them, with or without
   a reason, since it reaches past one line;
-- a `/* eslint <rule>: "off" */` (or `0`) configuration comment that turns one
-  of them off;
+- a `/* eslint <rule>: ... */` configuration comment that names one of them,
+  whatever severity or options it sets, since the configuration already runs
+  them at `'error'` and an inline setting can only loosen them;
 - a bare disable that names no rule, in any form.
 
 Disables of other rules are not looked at, whatever their form.

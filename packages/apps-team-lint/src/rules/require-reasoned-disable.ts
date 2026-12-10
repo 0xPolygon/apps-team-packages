@@ -9,8 +9,9 @@
  * - an `/* eslint-disable *\/` block comment naming one of them, with or
  *   without a reason: it turns the rule off for the rest of the file or up to
  *   an `eslint-enable`, which is more than one line;
- * - an `/* eslint <rule>: "off" *\/` (or `0`) configuration comment that turns
- *   one of them off, for the same reason;
+ * - an `/* eslint <rule>: ... *\/` configuration comment that names one of
+ *   them, whatever severity or options it sets: it reconfigures the rule for
+ *   the whole file;
  * - a bare disable that names no rule, in any form, because it turns these
  *   rules off along with every other.
  *
@@ -84,13 +85,13 @@ function parseDirective(comment: TSESTree.Comment): Directive | null {
 
   if (label === 'eslint') {
     // A configuration comment: `rule-id: severity` or `rule-id: [severity,
-    // ...options]` pairs, keys and severities optionally quoted. Only the
-    // rules it turns off (`"off"` or `0`) are an escape; turning a rule on,
-    // or changing its options, is not.
-    const ruleIds = [
-      ...directivePart.matchAll(/["']?([^\s"',:[\]{}]+)["']?\s*:\s*\[?\s*["']?(\w+)["']?/gu)
-    ].flatMap(([, ruleId, severity]) =>
-      ruleId !== undefined && (severity === 'off' || severity === '0') ? [ruleId] : []
+    // ...options]` pairs, keys optionally quoted. Every rule it names is
+    // reported, whatever it sets: the configuration already runs these rules
+    // at "error" with their options, so an inline severity or option can only
+    // loosen them ("warn" does not fail lint, and options can allow what the
+    // rule bans).
+    const ruleIds = [...directivePart.matchAll(/["']?([^\s"',:[\]{}]+)["']?\s*:/gu)].flatMap(
+      ([, ruleId]) => (ruleId !== undefined ? [ruleId] : [])
     );
     return { kind: label, ruleIds, reason };
   }
