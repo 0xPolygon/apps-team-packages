@@ -1,4 +1,4 @@
 ---
 ---
 
-Read the W-error marker without a type assertion in `@polygonlabs/logger`; behaviour is unchanged.
+Read the W-error marker through a single type assertion instead of a double one in `@polygonlabs/logger`; behaviour is unchanged.
