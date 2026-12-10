@@ -1,14 +1,23 @@
 /**
  * Rule: `no-double-type-assertion`.
  *
- * Flags a type assertion whose operand is itself an assertion to `unknown`
- * or `any` — `x as unknown as T`, `<T>(<unknown>x)`, `x as any as T`. The
- * inner hop erases the source type so the outer assertion can claim any
- * shape at all; TypeScript no longer checks that the two types even overlap.
- * A single `x as T` is still compared against `x`'s type, so it is left to
- * review rather than banned.
+ * Flags a type assertion whose operand is itself a type assertion:
+ * `x as unknown as T`, `<T><unknown>x`, `x as never as T`, `x as U as T` with
+ * `type U = unknown`. The inner hop changes the type the outer assertion is
+ * checked against, so a pair of assertions can reach a type a single `x as T`
+ * would be refused. Matching every inner assertion, not only one to the
+ * `unknown` or `any` keyword, is what closes the hops through an alias, through
+ * `never` and through `{}`; the rule is syntactic, so it cannot tell which
+ * inner types erase and which do not. A single `x as T` is still compared
+ * against `x`'s type, so it is left to review rather than banned.
  *
- * `no-restricted-syntax` could express the same selector, but ESLint
+ * Parentheses, `satisfies` and a non-null `!` between the two assertions do
+ * not hide the pair: none of them changes the type the outer assertion sees
+ * in a way that restores the check. An inner `as const` is exempt: it only
+ * narrows a literal to its readonly literal type, and asserting that type to
+ * a wider one is an ordinary single assertion.
+ *
+ * `no-restricted-syntax` could express a selector for this, but ESLint
  * replaces (never merges) a rule's options across config objects, and
  * `recommended()` already uses `no-restricted-syntax` for the `export *`
  * ban. A dedicated rule keeps the two independent, so a consumer config
@@ -33,15 +42,26 @@ function isAssertion(node: TSESTree.Node): node is Assertion {
   );
 }
 
-function erasedKeyword(node: Assertion): 'unknown' | 'any' | undefined {
-  switch (node.typeAnnotation.type) {
-    case AST_NODE_TYPES.TSUnknownKeyword:
-      return 'unknown';
-    case AST_NODE_TYPES.TSAnyKeyword:
-      return 'any';
-    default:
-      return undefined;
+// Parentheses leave no node in the tree; `satisfies` and `!` do, and neither
+// restores the check the inner assertion removed.
+function unwrap(node: TSESTree.Expression): TSESTree.Expression {
+  let current = node;
+  while (
+    current.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+    current.type === AST_NODE_TYPES.TSNonNullExpression
+  ) {
+    current = current.expression;
   }
+  return current;
+}
+
+function isConstAssertion(node: Assertion): boolean {
+  const target = node.typeAnnotation;
+  return (
+    target.type === AST_NODE_TYPES.TSTypeReference &&
+    target.typeName.type === AST_NODE_TYPES.Identifier &&
+    target.typeName.name === 'const'
+  );
 }
 
 export const noDoubleTypeAssertion = createRule({
@@ -50,22 +70,20 @@ export const noDoubleTypeAssertion = createRule({
     type: 'problem',
     docs: {
       description:
-        'Disallow asserting through `unknown` or `any` (`x as unknown as T`), which removes every check on the assertion.'
+        'Disallow a type assertion whose operand is itself a type assertion (`x as unknown as T`), which escapes the check a single assertion gets.'
     },
     messages: {
       doubleAssertion:
-        'Asserting through `{{keyword}}` removes every type check on this assertion. Narrow the value instead: validate it (e.g. a Zod schema), guard it (`instanceof`, a type predicate), or fix the upstream type. If a third-party type forces it, isolate one single assertion in a typed helper at the boundary.'
+        'This type assertion asserts the result of another type assertion, which escapes the check a single assertion gets. Narrow the value instead: validate it (e.g. a Zod schema), guard it (`instanceof`, a type predicate), or fix the upstream type. If a third-party type forces it, isolate one single assertion in a typed helper at the boundary.'
     },
     schema: []
   },
   defaultOptions: [],
   create(context) {
     function check(node: Assertion) {
-      const inner = node.expression;
-      if (!isAssertion(inner)) return;
-      const keyword = erasedKeyword(inner);
-      if (keyword === undefined) return;
-      context.report({ node, messageId: 'doubleAssertion', data: { keyword } });
+      const inner = unwrap(node.expression);
+      if (!isAssertion(inner) || isConstAssertion(inner)) return;
+      context.report({ node, messageId: 'doubleAssertion' });
     }
 
     return {
