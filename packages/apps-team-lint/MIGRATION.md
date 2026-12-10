@@ -11,7 +11,8 @@ upgrading across multiple versions.
 
 Feature adoption (non-breaking): [Adopting `astro()`](#adopting-astro).
 
-New lint rules that can fail CI on upgrade: [`export *` ban](#export--ban).
+New lint rules that can fail CI on upgrade: [`export *` ban](#export--ban);
+the type-safety rules of [2.x → 3.0](#2x--30).
 
 ---
 
@@ -65,9 +66,11 @@ frontmatter, browser globals for the inline `<script>` virtual files
  ]);
 ```
 
-Then remove `eslint-plugin-astro` (and `eslint-plugin-jsx-a11y`, if you added
-it) from your `devDependencies` — both are provided transitively by this
-package. Keep the `globals` import if you still have a browser-globals block for
+Then remove `eslint-plugin-astro` from your `devDependencies`; this package
+provides it. Keep `eslint-plugin-jsx-a11y` (add it if you have not): from 3.0
+it is an optional peer dependency, and `astro()`'s accessibility rules need it
+(see [2.x → 3.0](#breaking-eslint-plugin-jsx-a11y-is-an-optional-peer-dependency)).
+Keep the `globals` import if you still have a browser-globals block for
 standalone client modules (above); drop it only if you have none.
 
 Notes when adopting:
@@ -110,8 +113,8 @@ rather than merges a rule's options across config objects.
 
 ## 2.x → 3.0
 
-3.0 makes `typescript()` enforce the team standard's ban on type escape
-hatches. Most repositories will see new errors on upgrade; the adoption path
+3.0 makes `typescript()` report the type escape hatches listed below as
+errors. Most repositories will see new errors on upgrade; the adoption path
 below lets you upgrade first and pay the errors down afterwards.
 
 ### Breaking: type-safety rules are errors
@@ -128,7 +131,8 @@ below lets you upgrade first and pay the errors down afterwards.
 | `@typescript-eslint/no-unsafe-member-access` | reading a member of an `any` value | off |
 | `@typescript-eslint/no-unsafe-return` | returning an `any` value | off |
 | `@typescript-eslint/ban-ts-comment` | `@ts-expect-error`, even with a description (as well as `@ts-ignore` and `@ts-nocheck`, as before) | allowed with a description |
-| [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | asserting through `unknown` or `any`: `x as unknown as T`, `<T>(<unknown>x)`, `x as any as T` | new |
+| `@eslint-community/eslint-comments/no-restricted-disable` | an inline `eslint-disable` comment, bare or naming any rule in this table | new |
+| [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | a type assertion whose operand is itself a type assertion, through parentheses, `satisfies` or `!`: `x as unknown as T`, `<T><unknown>x`, `x as never as T`, `(x as unknown)! as T`; an inner `as const` is allowed | new |
 
 The fix for each is to narrow rather than assert: validate untyped data with a
 Zod schema (`schema.parse(raw)` returns the typed value), guard with
@@ -136,14 +140,35 @@ Zod schema (`schema.parse(raw)` returns the typed value), guard with
 type genuinely forces an assertion, keep one single assertion in a typed
 helper at that boundary.
 
+These rules now apply to `.mts` and `.cts` files as well as `.ts` and `.tsx`.
+`typescript()` registers `@eslint-community/eslint-plugin-eslint-comments`
+(a new dependency) for the inline-disable rule; if your config already
+registers that plugin, register it under its own name,
+`@eslint-community/eslint-comments`, as its `recommended` config does.
+
+### What 3.0 does not check
+
+These still pass lint; review has to catch them:
+
+- a single assertion from `unknown` or `any`: `JSON.parse(raw) as User`, or
+  `value as T` where `value` is `unknown`. typescript-eslint's
+  `no-unsafe-type-assertion` reports these, but it is left out of 3.0: when
+  measured it reported 10 such assertions in the team's reference template,
+  180 in this repository and 182 in one service, too many to adopt in the
+  same release. You can enable it in your own config;
+- `.astro` frontmatter, which gets none of the rules above (see below).
+
 ### Test files keep an allowance
 
-Files matching `**/*.{test,spec}.{ts,tsx}` or `**/{test,tests,__tests__}/**`
+Files matching `**/*.{test,spec}.{ts,tsx,mts,cts}` or `**/{test,tests,__tests__}/**`
 (relative to the directory of the ESLint config that applies) relax these for
-mocking ergonomics:
+mocking ergonomics. The second glob matches every file under any directory
+named `test`, `tests` or `__tests__`, at any depth, whether or not the file is
+a test: `src/routes/test/handler.ts` is relaxed too.
 
 - `no-explicit-any` and all five `no-unsafe-*` rules are off;
 - `polygon/no-double-type-assertion` is off;
+- inline `eslint-disable` comments for these rules are allowed;
 - `@ts-expect-error` is allowed when it carries a description.
 
 `no-non-null-assertion` stays **on** in test files: narrow with a guard or a
@@ -153,9 +178,17 @@ Test helpers that live elsewhere (for example `src/testing/`) are production
 code to these globs. If your repository has such a directory, add a block for
 it to your own config after `typescript()`.
 
+Because the allowance turns `no-explicit-any` off in test files, an existing
+`eslint-disable` comment for `@typescript-eslint/no-explicit-any` in a test
+file now disables nothing, and ESLint reports it as an "Unused eslint-disable
+directive" warning. Delete those comments. If your `lint` script sets
+`--max-warnings`, count them before you upgrade.
+
 `astro()` turns the five `no-unsafe-*` rules off inside `<script>` blocks,
 whose extracted files have no type information, as it already did for the
-other type-aware rules. `.astro` templates and frontmatter never ran them.
+other type-aware rules; `no-explicit-any`, `no-non-null-assertion` and
+`polygon/no-double-type-assertion` still run there. `.astro` templates and
+frontmatter get none of the type-safety rules.
 
 ### Breaking: `eslint-plugin-jsx-a11y` is an optional peer dependency
 

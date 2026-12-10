@@ -264,14 +264,14 @@ own config automatically.
 | Export | Options | What it configures |
 | --- | --- | --- |
 | `recommended(options?)` | `{ globals?: 'node' \| 'browser' \| Record<string, boolean> }` | Global ignores, import sorting (perfectionist), import-x rules, core rules (`no-param-reassign`, the [`export *` ban](#no-export-star), etc.), default-export exemptions for config files, Prettier compatibility, environment globals |
-| `typescript(options?)` | `{ tsconfigRootDir?: string }` — required in monorepo per-package configs | TS-ESLint recommended rules, type-aware linting (`projectService`), TS import resolver, `consistent-type-imports`, `no-floating-promises`, the [type-safety rules](#type-safety-rules) (`no-explicit-any`, `no-non-null-assertion`, the five `no-unsafe-*` rules, `ban-ts-comment` with `@ts-expect-error` banned, [`polygon/no-double-type-assertion`](#no-double-type-assertion)) with a test-file allowance, [`polygon/no-discarded-typed-registry-chain`](#no-discarded-typed-registry-chain) |
+| `typescript(options?)` | `{ tsconfigRootDir?: string }` — required in monorepo per-package configs | TS-ESLint recommended rules, type-aware linting (`projectService`), TS import resolver, `consistent-type-imports`, `no-floating-promises`, the [type-safety rules](#type-safety-rules) (`no-explicit-any`, `no-non-null-assertion`, the five `no-unsafe-*` rules, `ban-ts-comment` with `@ts-expect-error` banned, [`polygon/no-double-type-assertion`](#no-double-type-assertion), no inline disables of them) with a test-file allowance, [`polygon/no-discarded-typed-registry-chain`](#no-discarded-typed-registry-chain) |
 | `frontend()` | none | `no-default-export` exemption for `.tsx` files |
 | [`astro(options?)`](#astro-components) — imported from `@polygonlabs/apps-team-lint/astro` | `{ a11y?: boolean }` — accessibility ruleset, default `true` | `eslint-plugin-astro` recommended, `client-side-ts` processor (TypeScript in `<script>`), TypeScript parser + team import rules on the frontmatter, `astro/no-set-html-directive` error, jsx-a11y recommended (on by default) |
 
 ## Type-safety rules
 
-`typescript()` enforces the team standard's ban on type escape hatches in
-production code. Each of these is an error:
+`typescript()` reports these type escape hatches as errors in production
+code:
 
 - `@typescript-eslint/no-explicit-any`
 - `@typescript-eslint/no-non-null-assertion`
@@ -281,18 +281,32 @@ production code. Each of these is an error:
 - `@typescript-eslint/ban-ts-comment`, with `@ts-expect-error` banned as well as
   `@ts-ignore` and `@ts-nocheck`
 - [`polygon/no-double-type-assertion`](#no-double-type-assertion)
+- `@eslint-community/eslint-comments/no-restricted-disable`: an inline
+  `eslint-disable` comment, bare or naming any rule above
+
+They apply to `.ts`, `.tsx`, `.mts` and `.cts` files.
 
 Narrow instead of asserting: validate untyped data with a Zod schema, guard
 with `instanceof` or a type predicate, or fix the upstream type. Where a
 third-party type forces an assertion, keep one single assertion in a typed
 helper at that boundary.
 
-**Test-file allowance.** In files matching `**/*.{test,spec}.{ts,tsx}` or
-`**/{test,tests,__tests__}/**`, `no-explicit-any`, the five `no-unsafe-*` rules
-and `polygon/no-double-type-assertion` are off, and `@ts-expect-error` is
+**Not checked.** These still pass lint, so review has to catch them:
+
+- a single assertion from `unknown` or `any` (`JSON.parse(raw) as User`);
+  typescript-eslint's `no-unsafe-type-assertion` reports these and is left
+  out for now (see [MIGRATION.md](./MIGRATION.md#what-30-does-not-check));
+- `.astro` frontmatter, which gets none of these rules.
+
+**Test-file allowance.** In files matching `**/*.{test,spec}.{ts,tsx,mts,cts}`
+or `**/{test,tests,__tests__}/**`, `no-explicit-any`, the five `no-unsafe-*`
+rules and `polygon/no-double-type-assertion` are off, inline disables of them
+are allowed, and `@ts-expect-error` is
 allowed with a description, for mocking ergonomics. `no-non-null-assertion`
 stays on in tests. The globs are matched relative to the directory of the
-ESLint config in use. Test helpers outside them (such as `src/testing/`) count
+ESLint config in use, and the second one relaxes every file under any
+directory named `test`, `tests` or `__tests__`, at any depth, test or not.
+Test helpers outside them (such as `src/testing/`) count
 as production code unless your own config adds a block for them.
 
 Upgrading an existing repository with many violations? Record a baseline with
@@ -301,7 +315,8 @@ Upgrading an existing repository with many violations? Record a baseline with
 
 `astro()` turns the type-aware `no-unsafe-*` rules off inside `<script>`
 blocks, along with the other type-aware rules (see
-[Astro components](#astro-components)).
+[Astro components](#astro-components)); the other type-safety rules still run
+there.
 
 ## Barrel exports
 
@@ -326,11 +341,15 @@ holding the team's own rules.
 
 ### no-double-type-assertion
 
-Flags a type assertion whose operand is itself an assertion to `unknown`
-or `any`: `x as unknown as T`, `<T>(<unknown>x)`, `x as any as T`. The
-inner hop erases the source type, so the outer assertion can claim any
-shape and TypeScript no longer checks that the two types overlap. A single
-`x as T` is still checked against the type of `x` and is not flagged.
+Flags a type assertion whose operand is itself a type assertion:
+`x as unknown as T`, `<T><unknown>x`, `x as any as T`, `x as never as T`,
+`x as U as T` where `U` is an alias of `unknown`. Parentheses, `satisfies` and
+a non-null `!` between the two do not hide the pair:
+`(x as unknown satisfies unknown) as T` and `(x as unknown)! as T` are flagged.
+The inner hop changes the type the outer assertion is checked against, so the
+pair can claim a shape a single `x as T` would be refused. A single `x as T`
+is still checked against the type of `x` and is not flagged, and neither is an
+inner `as const` (`(['a', 'b'] as const) as readonly string[]`).
 
 Enabled at `'error'` severity in production code and off in test files
 (see [Type-safety rules](#type-safety-rules)). It is a dedicated rule
