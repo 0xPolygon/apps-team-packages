@@ -5,7 +5,7 @@
  * reason. Given the rule ids it guards as options, it reports:
  *
  * - an `eslint-disable-next-line` or `eslint-disable-line` comment naming one
- *   of them with no `-- reason`;
+ *   of them with no `-- reason`, or a reason shorter than ten characters;
  * - an `/* eslint-disable *\/` block comment naming one of them, with or
  *   without a reason: it turns the rule off for the rest of the file or up to
  *   an `eslint-enable`, which is more than one line;
@@ -76,6 +76,18 @@ function beforeComment(comment: TSESTree.Comment): TSESTree.SourceLocation {
   return { start: { line: comment.loc.start.line, column: -1 }, end: comment.loc.end };
 }
 
+// The same minimum `typescript()` sets for a `@ts-expect-error` description,
+// so the two escapes ask for the same: enough to name a constraint, which
+// `-- x` or `-- .` does not.
+const minimumReasonLength = 10;
+
+// Measured as typescript-eslint's `ban-ts-comment` measures a description:
+// in user-perceived characters, so a reason in any script counts the same.
+const segmenter = new Intl.Segmenter();
+function reasonLength(reason: string): number {
+  return [...segmenter.segment(reason)].length;
+}
+
 function parseDirective(comment: TSESTree.Comment): Directive | null {
   const match = directivePattern.exec(comment.value);
   const label = match?.[1];
@@ -134,6 +146,8 @@ export const requireReasonedDisable = createRule<Option[], string>({
         "'{{ruleId}}' may only be disabled for one line: use `// eslint-disable-next-line {{ruleId}} -- <why>` on the line that needs it. For a whole file, turn the rule off for that file in your ESLint config, with a comment saying why.",
       bareDisable:
         'A disable must name the rules it turns off: a bare disable also turns off the type-safety rules.',
+      shortReason:
+        "The reason for disabling '{{ruleId}}' is too short: write at least {{minimumReasonLength}} characters after ` -- `, naming the constraint that forces it.",
       neverDisable:
         "'{{ruleId}}' may not be disabled, with or without a reason. For a TypeScript error the language cannot avoid, put `// @ts-expect-error -- <why>` on the line above it."
     },
@@ -194,6 +208,12 @@ export const requireReasonedDisable = createRule<Option[], string>({
             loc: beforeComment(comment),
             messageId: 'missingReason',
             data: { ruleId }
+          });
+        } else if (reasonLength(directive.reason) < minimumReasonLength) {
+          context.report({
+            loc: beforeComment(comment),
+            messageId: 'shortReason',
+            data: { ruleId, minimumReasonLength }
           });
         }
       }

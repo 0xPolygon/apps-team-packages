@@ -455,7 +455,8 @@ written reason. Given the rules it guards (in `typescript()`, the
 [type-safety rules](#type-safety-rules)), it reports:
 
 - an `// eslint-disable-next-line` or `// eslint-disable-line` comment naming
-  one of them without a `-- <reason>` after the rule names;
+  one of them without a `-- <reason>` after the rule names, or with a reason
+  shorter than ten characters (the minimum `@ts-expect-error` has too);
 - a `/* eslint-disable */` block comment naming one of them, with or without
   a reason, since it reaches past one line;
 - a `/* eslint <rule>: ... */` configuration comment that names one of them,
