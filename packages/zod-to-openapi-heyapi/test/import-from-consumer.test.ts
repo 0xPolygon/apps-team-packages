@@ -96,9 +96,7 @@ describe('importFromConsumer', () => {
     // the codegen-emitted wrapper classes do (cause + info wiring),
     // proving the resolved module is a real, usable VError — not just
     // an export slot with the right name.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     class Probe extends (mod as any).VError {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       constructor(...args: any[]) {
         super(...args);
       }
