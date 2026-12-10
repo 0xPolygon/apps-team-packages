@@ -514,10 +514,16 @@ written reason. Given the rules it guards (in `typescript()`, the
   them at `'error'` and an inline setting can only loosen them;
 - a bare disable that names no rule, in any form.
 
-Comments are parsed with ESLint's own comment parser (`ConfigCommentParser`
-from `@eslint/plugin-kit`), so a rule name reads as ESLint reads it: a quoted
-name, or an escape inside a quoted key of a configuration comment
-(`"@typescript-eslint\/no-explicit-any"`), names the rule.
+Comments are parsed with the comment parser ESLint itself has installed
+(`ConfigCommentParser` from `@eslint/plugin-kit`, loaded from ESLint's own
+dependencies), so a rule name is read by the same code as the ESLint that
+runs the rule: a quoted name, or an escape inside a quoted key of a
+configuration comment (`"@typescript-eslint\/no-explicit-any"`), names the
+rule. A copy of the parser at another version could read a comment
+differently, so the package does not install one of its own; if ESLint's
+cannot be loaded, loading the package fails with an error saying so. This is
+tested with pnpm's `node_modules` layout; npm and yarn layouts have not been
+exercised.
 
 A rule listed under `{ never: [...] }` in its options may not be disabled in
 any form, with or without a reason. `typescript()` lists

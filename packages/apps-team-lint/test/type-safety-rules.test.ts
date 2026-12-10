@@ -288,6 +288,27 @@ describe('inline disables of the type-safety rules', () => {
     }
   });
 
+  describe('a disable naming __proto__ is never silent', () => {
+    // `@eslint/plugin-kit` before 0.7.3 reads `__proto__` in a disable list
+    // as no rule at all, so ESLint turns every rule off; 0.7.3 reads it as an
+    // unknown rule. Whichever parser ESLint has, the file must not lint clean:
+    // either the rule reports the bare disable, or the `any` stays reported.
+    for (const directive of [
+      '/* eslint-disable __proto__ */',
+      '// eslint-disable-next-line __proto__',
+      '// eslint-disable-next-line "__proto__"'
+    ]) {
+      it(`reports \`${directive}\` above an any`, async () => {
+        const ruleIds = await ruleIdsFor(`${directive}\n${snippets.explicitAny}`, productionFile);
+        expect(
+          ruleIds.some(
+            (id) => id === reasonedDisable || id === '@typescript-eslint/no-explicit-any'
+          )
+        ).to.equal(true);
+      });
+    }
+  });
+
   describe('ban-ts-comment may not be disabled in any form', () => {
     const banTsComment = '@typescript-eslint/ban-ts-comment';
 

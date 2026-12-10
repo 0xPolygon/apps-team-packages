@@ -38,9 +38,11 @@
  *
  * The comments are read with `sourceCode.getAllComments()`, the documented
  * comment API for rules, and parsed with `ConfigCommentParser` from
- * `@eslint/plugin-kit`, the parser ESLint itself uses for directives, so the
- * rule reads every rule name exactly as ESLint does: quoted names, and escapes
- * inside a quoted key of a configuration comment, included. Two earlier
+ * `@eslint/plugin-kit`, the parser ESLint itself uses for directives, loaded
+ * from ESLint's own dependencies (see `eslintCommentParser.ts`), so the rule
+ * reads every rule name with the same code as the ESLint that runs it: quoted
+ * names, and escapes inside a quoted key of a configuration comment, included.
+ * Two earlier
  * hand-written copies of that grammar each differed from ESLint's in a way
  * that let a disable through. `SourceCode#getDisableDirectives()` and
  * `applyInlineConfig()` return ESLint's parsed results, but ESLint documents
@@ -50,8 +52,9 @@
 
 import type { TSESTree } from '@typescript-eslint/utils';
 
-import { ConfigCommentParser } from '@eslint/plugin-kit';
 import { AST_TOKEN_TYPES, ESLintUtils } from '@typescript-eslint/utils';
+
+import { eslintCommentParser as commentParser } from '../eslintCommentParser.ts';
 
 const createRule = ESLintUtils.RuleCreator(
   (name) => `https://www.npmjs.com/package/@polygonlabs/apps-team-lint#${name}`
@@ -74,8 +77,6 @@ interface Directive {
   ruleIds: string[];
   reason: string;
 }
-
-const commentParser = new ConfigCommentParser();
 
 // Reported one column before the comment, as eslint-plugin-eslint-comments
 // does: a bare `/* eslint-disable */` covers everything from its own start,
