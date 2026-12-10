@@ -73,7 +73,17 @@ export function typescript(options?: TypeScriptOptions) {
         ],
         'polygon/no-double-type-assertion': 'error',
         'polygon/no-never-assertion': 'error',
-        'polygon/require-reasoned-disable': ['error', ...typeSafetyRules],
+        // The rule guards itself too, so `/* eslint-disable
+        // polygon/require-reasoned-disable */` cannot open the way for a
+        // block disable of the others: its report sits before the comment,
+        // where the comment does not reach. A configuration comment that turns
+        // it off cannot be caught from here, since a rule that is off does not
+        // run.
+        'polygon/require-reasoned-disable': [
+          'error',
+          ...typeSafetyRules,
+          'polygon/require-reasoned-disable'
+        ],
         // Catches the partial-discard case in @polygonlabs/openapi-registry's
         // chainable API that the type-level `OperationsOf` brand can't detect.
         // See @polygonlabs/apps-team-lint/src/rules/no-discarded-typed-registry-chain.ts.
