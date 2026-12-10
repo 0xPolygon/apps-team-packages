@@ -9,10 +9,13 @@ import { testFiles, tsFiles } from './constants.ts';
 import { polygonPlugin } from './plugin.ts';
 
 // The type-safety rules an inline `eslint-disable` may not turn off in
-// production code. This stops the ordinary disable. A comment that also
-// disables this rule, or an `/* eslint rule: "off" */` configuration comment,
-// still gets past it: ESLint applies a disable to the report about the comment
-// itself, so no rule can close that (README, "Not checked").
+// production code. The ban lists itself too, so a separate comment that
+// disables it above a disable of one of these rules is reported. One comment
+// that disables this rule and another at once, or an
+// `/* eslint rule: "off" */` configuration comment, still gets past it: ESLint
+// applies a disable to the report about the comment itself, and a
+// configuration comment turns the rule off before it runs, so no rule can
+// close that. `linterOptions.noInlineConfig` does (README, "Not checked").
 const typeSafetyRules = [
   '@typescript-eslint/no-explicit-any',
   '@typescript-eslint/no-non-null-assertion',
@@ -22,7 +25,8 @@ const typeSafetyRules = [
   '@typescript-eslint/no-unsafe-member-access',
   '@typescript-eslint/no-unsafe-return',
   '@typescript-eslint/ban-ts-comment',
-  'polygon/no-double-type-assertion'
+  'polygon/no-double-type-assertion',
+  '@eslint-community/eslint-comments/no-restricted-disable'
 ];
 
 // Registered under the plugin's own namespace and as the plugin's own object,

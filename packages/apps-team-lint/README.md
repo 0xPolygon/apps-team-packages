@@ -282,8 +282,8 @@ code:
   `@ts-ignore` and `@ts-nocheck`
 - [`polygon/no-double-type-assertion`](#no-double-type-assertion)
 - `@eslint-community/eslint-comments/no-restricted-disable`: an inline
-  `eslint-disable` comment, bare or naming any rule above (two forms get past
-  it; see **Not checked** below)
+  `eslint-disable` comment, bare or naming any rule above or this rule
+  itself (some comment forms still get past it; see **Not checked** below)
 
 They apply to `.ts`, `.tsx`, `.mts` and `.cts` files.
 
@@ -304,13 +304,17 @@ helper at that boundary.
   itself an assertion;
 - an assertion to an alias of `never` (`type N = never; x as N`), for the
   same reason;
-- an inline comment that gets past the disable ban: one that also disables
-  `@eslint-community/eslint-comments/no-restricted-disable` itself, or an
-  `/* eslint <rule>: "off" */` configuration comment, which is not an
-  `eslint-disable` comment. ESLint applies a disable comment to the report
-  about that same comment, so no rule can close this. If you want no inline
-  configuration at all, set `linterOptions: { noInlineConfig: true }` in your
-  own config; otherwise look for `eslint-comments/` and `/* eslint` in review;
+- an inline comment that gets past the disable ban. The ban reports a
+  disable of itself, including a `// eslint-disable-next-line` of the ban
+  placed above a disable of another rule. It cannot report one comment that
+  disables the ban and another rule at once, a `/* eslint-disable */` block
+  comment that names the ban (it also covers the report on itself), or an
+  `/* eslint <rule>: "off" */` configuration comment, which is not a disable
+  comment and turns the rule off before it runs. No lint rule can close these.
+  **To make the ban hold, set `linterOptions: { noInlineConfig: true }` in
+  your own config.** This package does not set it, because it also turns off
+  every other inline directive, such as a scoped disable for generated code;
+  without it, look for `eslint-comments/` and `/* eslint` in review;
 - `.astro` frontmatter, which gets none of these rules.
 
 **Test-file allowance.** In files matching `**/*.{test,spec}.{ts,tsx,mts,cts}`
