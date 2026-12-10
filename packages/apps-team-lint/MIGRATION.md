@@ -238,7 +238,10 @@ it to your own config after `typescript()`.
 Because the allowance turns `no-explicit-any` off in test files, an existing
 `eslint-disable` comment for `@typescript-eslint/no-explicit-any` in a test
 file now disables nothing, and ESLint reports it as an unused directive, which
-is an error. Delete those comments (`pnpm exec eslint . --fix` does).
+is an error. If it has no reason, `polygon/require-reasoned-disable` reports it
+too, with a message that says to delete the directive if nothing on that line
+needs it: do that, since a reason would clear neither error. Delete those
+comments (`pnpm exec eslint . --fix` does).
 
 `astro()` turns the five `no-unsafe-*` rules off inside `<script>` blocks,
 whose extracted files have no type information, as it already did for the

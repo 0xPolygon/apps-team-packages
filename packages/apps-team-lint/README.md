@@ -300,7 +300,10 @@ The order of preference is:
 The messages of `polygon/no-double-type-assertion` and
 `polygon/no-never-assertion` give this order in full, and
 `polygon/require-reasoned-disable`'s message for a disable without a reason
-starts from its first step. The typescript-eslint rules keep their own
+starts from its first step, and says to delete the directive if nothing on its
+line needs it (a rule cannot know which directives ESLint will find unused, so
+a disable that suppresses nothing gets this message as well as the unused
+directive error, and deleting it clears both). The typescript-eslint rules keep their own
 messages, which do not.
 
 **When the language cannot express it.** Some code needs an escape: a type

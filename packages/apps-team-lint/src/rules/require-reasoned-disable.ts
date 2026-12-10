@@ -28,7 +28,13 @@
  * description, for every rule at once (`no-use`, `require-description`).
  *
  * An unused disable is not this rule's concern: `recommended()` sets ESLint's
- * own `linterOptions.reportUnusedDisableDirectives` to `'error'`.
+ * own `linterOptions.reportUnusedDisableDirectives` to `'error'`. ESLint works
+ * out which directives are unused only after every rule has run, and a rule
+ * cannot see other rules' reports or settings, so this rule cannot tell an
+ * unreasoned disable that suppresses nothing from one that is needed. Its
+ * missing-reason message therefore offers deletion too: for a disable that
+ * suppresses nothing, deleting it clears both reports, and a reason would
+ * clear neither.
  *
  * The comments are read with `sourceCode.getAllComments()`, the documented
  * comment API for rules, and parsed as ESLint parses them: the directive is
@@ -150,7 +156,7 @@ export const requireReasonedDisable = createRule<Option[], string>({
     },
     messages: {
       missingReason:
-        "Disabling '{{ruleId}}' needs a reason. Narrow or validate first; if the language cannot express the type, add ` -- <why>` after the rule name, naming the constraint that forces it.",
+        "Disabling '{{ruleId}}' needs a reason, or delete the directive if nothing on that line needs it. Narrow or validate first; if the language cannot express the type, add ` -- <why>` after the rule name, naming the constraint that forces it.",
       wideDisable:
         "'{{ruleId}}' may only be disabled for one line: use `// eslint-disable-next-line {{ruleId}} -- <why>` on the line that needs it. For a whole file, turn the rule off for that file in your ESLint config, with a comment saying why.",
       bareDisable:

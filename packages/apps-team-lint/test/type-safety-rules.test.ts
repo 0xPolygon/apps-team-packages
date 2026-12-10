@@ -379,6 +379,30 @@ describe('inline disables of the type-safety rules', () => {
     }
   });
 
+  it('tells the author to delete an unreasoned disable that suppresses nothing', async () => {
+    // In a test file the allowance turns no-explicit-any off, so the disable
+    // can suppress nothing and ESLint reports it as unused. The rule runs
+    // before ESLint works out which directives are unused, so it still asks
+    // for a reason; its message must offer deletion, the fix that clears both.
+    const overrideConfig = [
+      ...recommended(),
+      ...typescript({ tsconfigRootDir: fixtures })
+    ] as Linter.Config[];
+    const eslint = new ESLint({ cwd: fixtures, overrideConfigFile: true, overrideConfig });
+    const [result] = await eslint.lintText(
+      '// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport const a: any = 1;\n',
+      { filePath: testFile }
+    );
+    const errors = (result?.messages ?? []).filter((message) => message.severity === 2);
+    expect(
+      errors.some((message) => message.message.startsWith('Unused eslint-disable directive'))
+    ).to.equal(true);
+    const missingReason = errors.find((message) => message.ruleId === reasonedDisable);
+    expect(missingReason)
+      .to.have.property('message')
+      .that.contains('or delete the directive if nothing on that line needs it');
+  });
+
   it('reports a disable directive that suppresses nothing as an error', async () => {
     const messages = await ruleIdsFor(
       plant('// eslint-disable-next-line no-console -- nothing is logged here'),
