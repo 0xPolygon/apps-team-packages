@@ -43,7 +43,8 @@ describe('export-star ban', () => {
     './generated',
     './__generated__/types',
     './client.gen',
-    './sdk.gen.ts'
+    './sdk.gen.ts',
+    './sdk.gen.mts'
   ]) {
     it(`allows \`export *\` from a generated module: ${specifier}`, async () => {
       expect(await ruleIdsFor(`export * from '${specifier}';\n`)).to.not.include(
@@ -57,7 +58,9 @@ describe('export-star ban', () => {
     '../generated-utils',
     './generated.ts',
     './regenerated/index',
-    './client.gene'
+    './client.gene',
+    './client.gen.json',
+    './oxygen'
   ]) {
     it(`flags \`export *\` from a module that is not generated: ${specifier}`, async () => {
       expect(await ruleIdsFor(`export * from '${specifier}';\n`)).to.include(

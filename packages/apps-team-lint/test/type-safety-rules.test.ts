@@ -200,6 +200,12 @@ describe('test directories', () => {
       );
     });
   }
+
+  it('does not apply the test-file allowance to vitest.config.ts', async () => {
+    expect(
+      await ruleIdsFor(snippets.doubleUnknown, resolve(fixtures, 'vitest.config.ts'))
+    ).to.include('polygon/no-double-type-assertion');
+  });
 });
 
 describe('inline disables of the type-safety rules', () => {
@@ -468,6 +474,22 @@ describe('inline disables of the type-safety rules', () => {
     expect(missingReason)
       .to.have.property('message')
       .that.contains('or delete the directive if nothing on that line needs it');
+  });
+
+  it('tells a disable of the rule itself to change the code instead', async () => {
+    const overrideConfig = [
+      ...recommended(),
+      ...typescript({ tsconfigRootDir: fixtures })
+    ] as Linter.Config[];
+    const eslint = new ESLint({ cwd: fixtures, overrideConfigFile: true, overrideConfig });
+    const [result] = await eslint.lintText(plant(`/* eslint-disable ${reasonedDisable} */`), {
+      filePath: productionFile
+    });
+    const report = (result?.messages ?? []).find((message) => message.ruleId === reasonedDisable);
+    expect(report).property(
+      'message',
+      `'${reasonedDisable}' may not be disabled, with or without a reason. Change the code it reports instead; its own message says what it allows.`
+    );
   });
 
   it('reports a disable directive that suppresses nothing as an error', async () => {
