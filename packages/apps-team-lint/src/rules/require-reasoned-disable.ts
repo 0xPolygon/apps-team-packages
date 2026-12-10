@@ -15,6 +15,12 @@
  * - a bare disable that names no rule, in any form, because it turns these
  *   rules off along with every other.
  *
+ * A rule listed under `{ never: [...] }` in the options may not be disabled in
+ * any form, with or without a reason. `@typescript-eslint/ban-ts-comment` is
+ * one: a reasoned disable of it would admit `@ts-ignore`, and `@ts-nocheck`,
+ * which switches the type checker off for the whole file. The escape for a
+ * TypeScript error is a described `@ts-expect-error`, which that rule allows.
+ *
  * Disables of any other rule are not looked at. That is why this is a rule of
  * its own rather than a combination of `eslint-plugin-eslint-comments` rules:
  * those either report a disable of a rule whatever its form
@@ -109,7 +115,11 @@ function parseDirective(comment: TSESTree.Comment): Directive | null {
   return { kind: label, ruleIds, reason };
 }
 
-export const requireReasonedDisable = createRule<string[], string>({
+// Rule ids that may be disabled on one line with a reason, and objects
+// listing rule ids that may not be disabled at all.
+type Option = string | { never: string[] };
+
+export const requireReasonedDisable = createRule<Option[], string>({
   name: 'require-reasoned-disable',
   meta: {
     type: 'problem',
@@ -123,17 +133,36 @@ export const requireReasonedDisable = createRule<string[], string>({
       wideDisable:
         "'{{ruleId}}' may only be disabled for one line: use `// eslint-disable-next-line {{ruleId}} -- <why>` on the line that needs it. For a whole file, turn the rule off for that file in your ESLint config, with a comment saying why.",
       bareDisable:
-        'A disable must name the rules it turns off: a bare disable also turns off the type-safety rules.'
+        'A disable must name the rules it turns off: a bare disable also turns off the type-safety rules.',
+      neverDisable:
+        "'{{ruleId}}' may not be disabled, with or without a reason. For a TypeScript error the language cannot avoid, put `// @ts-expect-error -- <why>` on the line above it."
     },
     schema: {
       type: 'array',
-      items: { type: 'string' },
+      items: {
+        anyOf: [
+          { type: 'string' },
+          {
+            type: 'object',
+            properties: {
+              never: { type: 'array', items: { type: 'string' }, uniqueItems: true }
+            },
+            required: ['never'],
+            additionalProperties: false
+          }
+        ]
+      },
       uniqueItems: true
     }
   },
   defaultOptions: [],
   create(context) {
-    const guarded = new Set(context.options);
+    const guarded = new Set(
+      context.options.flatMap((option) => (typeof option === 'string' ? [option] : []))
+    );
+    const never = new Set(
+      context.options.flatMap((option) => (typeof option === 'string' ? [] : option.never))
+    );
 
     for (const comment of context.sourceCode.getAllComments()) {
       const directive = parseDirective(comment);
@@ -145,6 +174,14 @@ export const requireReasonedDisable = createRule<string[], string>({
       }
 
       for (const ruleId of directive.ruleIds) {
+        if (never.has(ruleId)) {
+          context.report({
+            loc: beforeComment(comment),
+            messageId: 'neverDisable',
+            data: { ruleId }
+          });
+          continue;
+        }
         if (!guarded.has(ruleId)) continue;
         if (directive.kind === 'eslint' || directive.kind === 'eslint-disable') {
           context.report({

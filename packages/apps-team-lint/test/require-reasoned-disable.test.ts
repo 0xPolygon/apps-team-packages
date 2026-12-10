@@ -154,6 +154,24 @@ ruleTester.run('require-reasoned-disable', requireReasonedDisable, {
       options,
       errors: [{ messageId: 'wideDisable' }]
     },
+    // A rule listed under `never` is reported in every form, with or without
+    // a reason, and even when it is also listed as one that may be disabled.
+    ...[
+      `// eslint-disable-next-line ${other}`,
+      `// eslint-disable-next-line ${other} -- the reason`,
+      `/* eslint-disable-next-line ${other} -- the reason */`,
+      `/* eslint-disable ${other} -- the reason */`,
+      `/* eslint ${other}: "off" */`
+    ].map((directive) => ({
+      code: code(directive),
+      options: [guarded, { never: [other] }],
+      errors: [{ messageId: 'neverDisable' }]
+    })),
+    {
+      code: `const a = 1; // eslint-disable-line '${other}' -- the reason\n`,
+      options: [other, { never: [other] }],
+      errors: [{ messageId: 'neverDisable' }]
+    },
     // Bare disables, every kind, with and without a reason.
     { code: code('/* eslint-disable */'), options, errors: [{ messageId: 'bareDisable' }] },
     {
