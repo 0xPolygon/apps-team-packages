@@ -23,6 +23,9 @@ import { recommended, typescript } from '../src/index.ts';
 const fixtures = resolve(import.meta.dirname, 'fixtures');
 const productionFile = resolve(fixtures, 'placeholder.ts');
 const testFile = resolve(fixtures, 'placeholder.spec.ts');
+const productionMtsFile = resolve(fixtures, 'placeholder.mts');
+const testMtsFile = resolve(fixtures, 'placeholder.spec.mts');
+const restrictedDisable = '@eslint-community/eslint-comments/no-restricted-disable';
 
 async function ruleIdsFor(code: string, filePath: string) {
   const overrideConfig = [
@@ -112,6 +115,55 @@ describe('test-file allowance', () => {
   it('still reports an undescribed @ts-expect-error', async () => {
     const code = 'declare function f(n: number): void;\n// @ts-expect-error\nf("x");\nexport {};\n';
     expect(await ruleIdsFor(code, testFile)).to.include('@typescript-eslint/ban-ts-comment');
+  });
+});
+
+describe('.mts files', () => {
+  it('reports the type-safety rules in production code', async () => {
+    expect(await ruleIdsFor(snippets.doubleUnknown, productionMtsFile)).to.include(
+      'polygon/no-double-type-assertion'
+    );
+  });
+
+  it('applies the test-file allowance to a *.spec.mts file', async () => {
+    expect(await ruleIdsFor(snippets.doubleUnknown, testMtsFile)).to.not.include(
+      'polygon/no-double-type-assertion'
+    );
+  });
+});
+
+describe('inline disables of the type-safety rules', () => {
+  const disabled = [
+    '@typescript-eslint/no-explicit-any',
+    '@typescript-eslint/no-non-null-assertion',
+    '@typescript-eslint/no-unsafe-argument',
+    '@typescript-eslint/no-unsafe-assignment',
+    '@typescript-eslint/no-unsafe-call',
+    '@typescript-eslint/no-unsafe-member-access',
+    '@typescript-eslint/no-unsafe-return',
+    '@typescript-eslint/ban-ts-comment',
+    'polygon/no-double-type-assertion'
+  ];
+  const plant = (ruleId: string) => `// eslint-disable-next-line ${ruleId}\nexport const a = 1;\n`;
+
+  for (const ruleId of disabled) {
+    it(`reports a disable of ${ruleId} in production code`, async () => {
+      expect(await ruleIdsFor(plant(ruleId), productionFile)).to.include(restrictedDisable);
+    });
+
+    it(`does not report a disable of ${ruleId} in a test file`, async () => {
+      expect(await ruleIdsFor(plant(ruleId), testFile)).to.not.include(restrictedDisable);
+    });
+  }
+
+  it('reports a bare eslint-disable in production code', async () => {
+    expect(
+      await ruleIdsFor('/* eslint-disable */\nexport const a = 1;\n', productionFile)
+    ).to.include(restrictedDisable);
+  });
+
+  it('does not report a disable of a rule outside the list', async () => {
+    expect(await ruleIdsFor(plant('no-console'), productionFile)).to.not.include(restrictedDisable);
   });
 });
 

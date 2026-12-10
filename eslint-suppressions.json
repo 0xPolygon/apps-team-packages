@@ -1,5 +1,8 @@
 {
   "packages/zod-to-openapi-heyapi/src/index.ts": {
+    "@eslint-community/eslint-comments/no-restricted-disable": {
+      "count": 202
+    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 119
     },

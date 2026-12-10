@@ -2,11 +2,13 @@
 '@polygonlabs/apps-team-lint': major
 ---
 
-Enforce the type-safety rules of the team standard in `typescript()`
+Report type escape hatches as errors in `typescript()`
 
-`typescript()` now reports these as errors in production code: explicit `any`, non-null assertions (`value!`), unsafe use of `any` values (the five `@typescript-eslint/no-unsafe-*` rules), `@ts-expect-error` comments, and the new `polygon/no-double-type-assertion` rule, which flags asserting through `unknown` or `any` (`x as unknown as T`).
+`typescript()` now reports these as errors in production code: explicit `any`, non-null assertions (`value!`), unsafe use of `any` values (the five `@typescript-eslint/no-unsafe-*` rules), `@ts-expect-error` comments, and the new `polygon/no-double-type-assertion` rule, which flags a type assertion whose operand is itself a type assertion (`x as unknown as T`, `x as never as T`, `(x as unknown)! as T`), except an inner `as const`. An inline `eslint-disable` comment that turns off any of these rules, or a bare `eslint-disable`, is reported too (`@eslint-community/eslint-comments/no-restricted-disable`; the plugin is a new dependency). The rules apply to `.ts`, `.tsx`, `.mts` and `.cts` files.
 
-Test files (`**/*.{test,spec}.{ts,tsx}` and `**/{test,tests,__tests__}/**`) keep an allowance: `any`, unsafe `any` use and double assertions are allowed there, as is a described `@ts-expect-error`. Non-null assertions are still reported in tests.
+Not checked, so still left to review: a single assertion from `unknown` or `any` (`JSON.parse(raw) as User`; typescript-eslint's `no-unsafe-type-assertion` is not enabled) and `.astro` frontmatter.
+
+Test files (`**/*.{test,spec}.{ts,tsx,mts,cts}` and `**/{test,tests,__tests__}/**`) keep an allowance: `any`, unsafe `any` use and double assertions are allowed there, as are a described `@ts-expect-error` and inline disables of these rules. Non-null assertions are still reported in tests. The directory glob relaxes every file under any directory named `test`, `tests` or `__tests__`, at any depth. Existing `eslint-disable` comments for `no-explicit-any` in test files become "Unused eslint-disable directive" warnings.
 
 ## Other breaking changes
 
