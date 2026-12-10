@@ -146,10 +146,12 @@ output they produce; keep generated directories out of lint with `ignores`
 (for example `{ ignores: ['src/generated/**'] }`), or the upgrade fails on
 them.
 
-The fix for each is to narrow rather than assert: validate untyped data with a
-Zod schema (`schema.parse(raw)` returns the typed value), guard with
-`instanceof` or a type predicate, or fix the upstream type. Where the language
-cannot express the type, disable the rule on that one line with the reason:
+Fix each in this order, which the rule messages also give: first narrow or
+validate (a Zod schema, where `schema.parse(raw)` returns the typed value; an
+`instanceof` guard or type predicate; or a fix to the upstream type); where
+the language cannot express the type, a single assertion to the precise type,
+or `as never` where nothing else fits; and if that is reported, disable the
+rule on that one line with the reason:
 `// eslint-disable-next-line <rule> -- <the constraint>`. For example,
 TypeScript requires a mixin's constructor type to take `...args: any[]` (error
 TS2545 otherwise):

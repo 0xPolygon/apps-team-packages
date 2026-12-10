@@ -286,8 +286,14 @@ own config automatically.
 
 They apply to `.ts`, `.tsx`, `.mts` and `.cts` files.
 
-Narrow instead of asserting: validate untyped data with a Zod schema, guard
-with `instanceof` or a type predicate, or fix the upstream type.
+Each rule's message gives the same order of preference:
+
+1. Narrow or validate: parse untyped data with a Zod schema, guard with
+   `instanceof` or a type predicate, or fix the upstream type.
+2. Where the language cannot express the type, a single assertion to the
+   precise type (`value as T`), or `as never` where nothing else fits.
+3. If that assertion is itself reported, keep that one line with a reason
+   that names the constraint.
 
 **When the language cannot express it.** Some code needs an escape: a type
 TypeScript cannot infer, or a library that ships no types. Write it on one
