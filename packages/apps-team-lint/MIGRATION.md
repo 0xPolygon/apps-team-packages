@@ -132,7 +132,7 @@ below lets you upgrade first and pay the errors down afterwards.
 | `@typescript-eslint/no-unsafe-return` | returning an `any` value | off |
 | `@typescript-eslint/ban-ts-comment` | `@ts-expect-error`, even with a description (as well as `@ts-ignore` and `@ts-nocheck`, as before) | allowed with a description |
 | `@eslint-community/eslint-comments/no-restricted-disable` | an inline `eslint-disable` comment, bare or naming any rule in this table | new |
-| [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | a type assertion whose operand is itself a type assertion, through parentheses, `satisfies` or `!`: `x as unknown as T`, `<T><unknown>x`, `x as never as T`, `(x as unknown)! as T`; an inner `as const` is allowed | new |
+| [`polygon/no-double-type-assertion`](./README.md#no-double-type-assertion) | a type assertion whose operand is itself a type assertion, through parentheses, `satisfies` or `!`: `x as unknown as T`, `<T><unknown>x`, `x as never as T`, `(x as unknown)! as T`; an inner `as const` is allowed. Also a single assertion to `never` (`x as never`, `<never>x`), whose result fits any type | new |
 
 The fix for each is to narrow rather than assert: validate untyped data with a
 Zod schema (`schema.parse(raw)` returns the typed value), guard with
@@ -143,6 +143,14 @@ helper at that boundary.
 One construct cannot be rewritten: TypeScript requires a mixin's constructor
 type to take `...args: any[]` (error TS2545 otherwise). Keep that type in one
 file and turn `no-explicit-any` off for that file in your own config.
+
+If you followed `@polygonlabs/zod-to-openapi-heyapi`'s earlier advice to
+write `registryPlugin({ ... }) as never` in your `openapi-ts.config.ts`, 3.0
+reports that line. Use the package's `defineRegistryClientConfig()` instead:
+it returns a typed `UserConfig`, so your config needs no assertion. If you
+must assemble the plugin list yourself, `@hey-api/openapi-ts` types its
+`plugins` slot as a closed union of its own plugins, so the assertion is
+still needed there: record that one line in your lint baseline.
 
 These rules now apply to `.mts` and `.cts` files as well as `.ts` and `.tsx`.
 `typescript()` registers `@eslint-community/eslint-plugin-eslint-comments`
@@ -160,10 +168,13 @@ These still pass lint; review has to catch them:
   measured it reported 10 such assertions in the team's reference template,
   180 in this repository and 182 in one service, too many to adopt in the
   same release. You can enable it in your own config;
-- a single assertion to `never` (`x as never`), whose result fits any type;
 - two assertions that are not directly stacked: split across statements, or
   with a comma, conditional, logical or assignment expression, a call or an
-  `await` between them (`(0, x as unknown) as T`);
+  `await` between them (`(0, x as unknown) as T`). This is a known limit:
+  the rule is syntactic and matches only an assertion whose operand is
+  itself an assertion;
+- an assertion to an alias of `never` (`type N = never; x as N`), for the
+  same reason;
 - an inline comment that gets past the disable ban: one that also disables
   `@eslint-community/eslint-comments/no-restricted-disable` itself, or an
   `/* eslint <rule>: "off" */` configuration comment, which is not an
@@ -254,7 +265,8 @@ warns.
 This repository follows the same path for one file. The root
 `eslint-suppressions.json` holds a baseline for
 `packages/zod-to-openapi-heyapi/src/index.ts` only: 444 `no-unsafe-*` errors,
-one double assertion, and the file's 202 inline disables of `no-explicit-any`,
+one double assertion, one assertion to `never` (the plugin-list entry in
+`defineRegistryClientConfig`), and the file's 202 inline disables of `no-explicit-any`,
 which the disable ban now reports. They come from the untyped hey-api DSL
 surface the plugin builds on. A follow-up change will put a typed wrapper over that DSL interface
 and remove the baseline

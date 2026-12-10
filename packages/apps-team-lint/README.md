@@ -297,10 +297,13 @@ helper at that boundary.
 - a single assertion from `unknown` or `any` (`JSON.parse(raw) as User`);
   typescript-eslint's `no-unsafe-type-assertion` reports these and is left
   out for now (see [MIGRATION.md](./MIGRATION.md#what-30-does-not-check));
-- a single assertion to `never` (`x as never`), whose result fits any type;
 - two assertions that are not directly stacked: split across statements, or
   with a comma, conditional, logical or assignment expression, a call or an
-  `await` between them (`(0, x as unknown) as T`);
+  `await` between them (`(0, x as unknown) as T`). This is a known limit:
+  the rule is syntactic and matches only an assertion whose operand is
+  itself an assertion;
+- an assertion to an alias of `never` (`type N = never; x as N`), for the
+  same reason;
 - an inline comment that gets past the disable ban: one that also disables
   `@eslint-community/eslint-comments/no-restricted-disable` itself, or an
   `/* eslint <rule>: "off" */` configuration comment, which is not an
@@ -362,6 +365,17 @@ The inner hop changes the type the outer assertion is checked against, so the
 pair can claim a shape a single `x as T` would be refused. A single `x as T`
 is still checked against the type of `x` and is not flagged, and neither is an
 inner `as const` (`(['a', 'b'] as const) as readonly string[]`).
+
+It also flags a single assertion to `never` (`x as never`, `<never>x`).
+`never` is assignable to every type, so `const user: User = body as never`
+escapes the check as fully as `body as unknown as User`, with one assertion.
+Only the `never` keyword is matched, not an alias of it. Inside a pair
+(`x as never as T`) only the pair is reported.
+
+Two assertions that are not directly stacked are not flagged: split across
+statements, or with a comma, conditional, logical or assignment expression, a
+call or an `await` between them. That is a known limit of a syntactic rule;
+review has to catch it.
 
 Enabled at `'error'` severity in production code and off in test files
 (see [Type-safety rules](#type-safety-rules)). It is a dedicated rule

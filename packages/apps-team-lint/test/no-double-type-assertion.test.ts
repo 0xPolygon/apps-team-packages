@@ -33,7 +33,10 @@ ruleTester.run('no-double-type-assertion', noDoubleTypeAssertion, {
     { code: "const y = <readonly string[]>(<const>['a', 'b']);" },
     // `satisfies` alone, and `!` on a single assertion.
     { code: 'declare const x: string | undefined; const y = x! satisfies string;' },
-    { code: 'declare const x: string | undefined; const y = (x as string)!;' }
+    { code: 'declare const x: string | undefined; const y = (x as string)!;' },
+    // `never` as a type, not as the target of an assertion.
+    { code: 'function fail(): never { throw new Error("x"); }' },
+    { code: 'declare const p: Promise<never>; const y = p;' }
   ],
   invalid: [
     {
@@ -126,6 +129,37 @@ ruleTester.run('no-double-type-assertion', noDoubleTypeAssertion, {
     {
       // A `!` outside the pair does not hide it.
       code: 'declare const s: string; const y = (s as unknown as { id: number })!;',
+      errors: [{ messageId: 'doubleAssertion' }]
+    },
+    // A single assertion to `never` fits every type, so it is reported alone.
+    {
+      code: 'interface User { id: string } declare const s: string; const u: User = s as never;',
+      errors: [{ messageId: 'neverAssertion' }]
+    },
+    {
+      code: 'interface User { id: string } declare const s: string; const u: User = <never>s;',
+      errors: [{ messageId: 'neverAssertion' }]
+    },
+    {
+      code: 'interface User { id: string } declare const s: string; function f(): User { return s as never; }',
+      errors: [{ messageId: 'neverAssertion' }]
+    },
+    {
+      code: 'declare function take(n: number): void; declare const s: string; take(s as never);',
+      errors: [{ messageId: 'neverAssertion' }]
+    },
+    {
+      // `!` and `satisfies` around it do not hide it.
+      code: 'declare const s: string; const y: number = (s as never)!;',
+      errors: [{ messageId: 'neverAssertion' }]
+    },
+    {
+      code: 'declare const s: string; const y: number = (s as never) satisfies never;',
+      errors: [{ messageId: 'neverAssertion' }]
+    },
+    {
+      // Inside a pair, only the pair is reported.
+      code: 'declare const s: string; const y = (s as never)! as { id: number };',
       errors: [{ messageId: 'doubleAssertion' }]
     }
   ]
