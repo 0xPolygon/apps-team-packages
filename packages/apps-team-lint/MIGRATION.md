@@ -230,9 +230,11 @@ These still pass lint; review has to catch them:
 - whether a reason is true: `polygon/require-reasoned-disable` checks that
   one is written, and review judges it;
 - a configuration comment that turns `polygon/require-reasoned-disable`
-  itself off (`/* eslint polygon/require-reasoned-disable: "off" */`): a rule
-  that is off does not run, so nothing in this package can report it; look
-  for it in review. A block disable of the rule is reported;
+  itself off or down to a warning
+  (`/* eslint polygon/require-reasoned-disable: "off" */`, or `"warn"`): a
+  rule that is off does not run, and a warning does not fail lint, so nothing
+  in this package can stop it; look for it in review. A block disable of the
+  rule, and a configuration comment that replaces its options, are reported;
 - `.astro` frontmatter, which gets none of the rules above (see below).
 
 ### Test files keep an allowance

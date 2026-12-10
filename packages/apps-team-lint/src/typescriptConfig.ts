@@ -78,16 +78,16 @@ export function typescript(options?: TypeScriptOptions) {
         ],
         'polygon/no-double-type-assertion': 'error',
         'polygon/no-never-assertion': 'error',
-        // The rule guards itself too, so `/* eslint-disable
+        // The rule always guards its own id, so `/* eslint-disable
         // polygon/require-reasoned-disable */` cannot open the way for a
-        // block disable of the others: its report sits before the comment,
-        // where the comment does not reach. A configuration comment that turns
-        // it off cannot be caught from here, since a rule that is off does not
-        // run.
+        // block disable of the others (its report sits before the comment,
+        // where the comment does not reach), and neither can a configuration
+        // comment that replaces its options. A configuration comment that turns
+        // it off or down to a warning cannot be caught from here: a rule that
+        // is off does not run, and a warning does not fail lint.
         'polygon/require-reasoned-disable': [
           'error',
           ...typeSafetyRules,
-          'polygon/require-reasoned-disable',
           { never: neverDisabledRules }
         ],
         // Catches the partial-discard case in @polygonlabs/openapi-registry's
