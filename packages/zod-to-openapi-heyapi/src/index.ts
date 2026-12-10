@@ -29,17 +29,24 @@
  * function (zero overhead). Either way, the consumer's import surface is
  * uniform — one canonical name per op, in one file.
  *
- * IMPORTANT: list this plugin BEFORE '@hey-api/typescript', and set
- * `includeInEntry: false` on `@hey-api/sdk` so the auto-generated
- * `index.ts` exposes only this plugin's wrappers (not the SDK plugin's
- * raw functions, which would collide on every operation name):
+ * Prefer {@link defineRegistryClientConfig}: it returns a typed
+ * `UserConfig`, so a consumer's config file needs no type assertion, and it
+ * fixes the plugin order and flags below.
  *
- *   plugins: [
- *     registryPlugin({ ... }) as never,   // ← must be first
- *     '@hey-api/typescript',
- *     '@hey-api/client-fetch',
- *     { name: '@hey-api/sdk', transformer: true, includeInEntry: false }
- *   ]
+ *   const config: UserConfig = await defineRegistryClientConfig({ ... });
+ *   export default config;
+ *
+ * If you assemble the plugin list yourself, list this plugin BEFORE
+ * '@hey-api/typescript', and set `includeInEntry: false` on `@hey-api/sdk`
+ * so the auto-generated `index.ts` exposes only this plugin's wrappers (not
+ * the SDK plugin's raw functions, which would collide on every operation
+ * name). `@hey-api/openapi-ts` types the `plugins` slot as a closed union of
+ * its own plugins, so this plugin's config does not fit it and needs
+ * `as never` there, which `@polygonlabs/apps-team-lint` 3.0 reports: record
+ * that one site in your lint baseline. `defineRegistryClientConfig` holds the
+ * same assertion inside this package, recorded in this repository's lint
+ * baseline until the plugin config is typed against hey-api's plugin
+ * interface.
  *
  * See README.md for usage details and the "what doesn't get handled"
  * constraints.
