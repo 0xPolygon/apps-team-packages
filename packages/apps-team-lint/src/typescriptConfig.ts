@@ -9,7 +9,10 @@ import { testFiles, tsFiles } from './constants.ts';
 import { polygonPlugin } from './plugin.ts';
 
 // The type-safety rules an inline `eslint-disable` may not turn off in
-// production code. Without this, one comment would undo any of them.
+// production code. This stops the ordinary disable. A comment that also
+// disables this rule, or an `/* eslint rule: "off" */` configuration comment,
+// still gets past it: ESLint applies a disable to the report about the comment
+// itself, so no rule can close that (README, "Not checked").
 const typeSafetyRules = [
   '@typescript-eslint/no-explicit-any',
   '@typescript-eslint/no-non-null-assertion',

@@ -140,6 +140,10 @@ Zod schema (`schema.parse(raw)` returns the typed value), guard with
 type genuinely forces an assertion, keep one single assertion in a typed
 helper at that boundary.
 
+One construct cannot be rewritten: TypeScript requires a mixin's constructor
+type to take `...args: any[]` (error TS2545 otherwise). Keep that type in one
+file and turn `no-explicit-any` off for that file in your own config.
+
 These rules now apply to `.mts` and `.cts` files as well as `.ts` and `.tsx`.
 `typescript()` registers `@eslint-community/eslint-plugin-eslint-comments`
 (a new dependency) for the inline-disable rule; if your config already
@@ -156,6 +160,17 @@ These still pass lint; review has to catch them:
   measured it reported 10 such assertions in the team's reference template,
   180 in this repository and 182 in one service, too many to adopt in the
   same release. You can enable it in your own config;
+- a single assertion to `never` (`x as never`), whose result fits any type;
+- two assertions that are not directly stacked: split across statements, or
+  with a comma, conditional, logical or assignment expression, a call or an
+  `await` between them (`(0, x as unknown) as T`);
+- an inline comment that gets past the disable ban: one that also disables
+  `@eslint-community/eslint-comments/no-restricted-disable` itself, or an
+  `/* eslint <rule>: "off" */` configuration comment, which is not an
+  `eslint-disable` comment. ESLint applies a disable comment to the report
+  about that same comment, so no rule can close this. If you want no inline
+  configuration at all, set `linterOptions: { noInlineConfig: true }` in your
+  own config; otherwise look for `eslint-comments/` and `/* eslint` in review;
 - `.astro` frontmatter, which gets none of the rules above (see below).
 
 ### Test files keep an allowance
@@ -168,7 +183,8 @@ a test: `src/routes/test/handler.ts` is relaxed too.
 
 - `no-explicit-any` and all five `no-unsafe-*` rules are off;
 - `polygon/no-double-type-assertion` is off;
-- inline `eslint-disable` comments for these rules are allowed;
+- inline `eslint-disable` comments are not restricted, for any rule, so a
+  comment can still turn `no-non-null-assertion` off in a test file;
 - `@ts-expect-error` is allowed when it carries a description.
 
 `no-non-null-assertion` stays **on** in test files: narrow with a guard or a
@@ -237,10 +253,12 @@ warns.
 
 This repository follows the same path for one file. The root
 `eslint-suppressions.json` holds a baseline for
-`packages/zod-to-openapi-heyapi/src/index.ts` only, whose `no-unsafe-*` errors
-(and one double assertion) come from the untyped hey-api DSL surface the plugin
-builds on. A follow-up change will put a typed wrapper over that DSL interface
-and remove the baseline.
+`packages/zod-to-openapi-heyapi/src/index.ts` only: 444 `no-unsafe-*` errors,
+one double assertion, and the file's 202 inline disables of `no-explicit-any`,
+which the disable ban now reports. They come from the untyped hey-api DSL
+surface the plugin builds on. A follow-up change will put a typed wrapper over that DSL interface
+and remove the baseline
+([apps-team-packages#ISSUE_WRAPPER](https://github.com/0xPolygon/apps-team-packages/issues/ISSUE_WRAPPER)).
 
 ---
 
