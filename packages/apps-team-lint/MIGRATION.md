@@ -207,11 +207,20 @@ These still pass lint; review has to catch them:
 
 ### Test files keep an allowance
 
-Files matching `**/*.{test,spec}.{ts,tsx,mts,cts}` or `**/{test,tests,__tests__}/**`
-(relative to the directory of the ESLint config that applies) relax these for
-mocking ergonomics. The second glob matches every file under any directory
-named `test`, `tests` or `__tests__`, at any depth, whether or not the file is
-a test: `src/routes/test/handler.ts` is relaxed too. The allowance follows
+Files matching any of these globs (relative to the directory of the ESLint
+config that applies) relax these for mocking ergonomics:
+
+- `**/*.{test,spec}.{ts,tsx,mts,cts}`;
+- `**/{test,tests,__tests__,e2e,__fixtures__,__mocks__}/**`;
+- `**/vitest{.,-}setup.{ts,tsx,mts,cts}`, `**/vitest.*.setup.{ts,tsx,mts,cts}`
+  and `**/vitest.globalSetup.{ts,tsx,mts,cts}` (vitest setup files: vitest
+  has no default name, so these are the names our repositories use).
+
+The directory glob matches every file under any directory named `test`,
+`tests`, `__tests__`, `e2e`, `__fixtures__` or `__mocks__`, at any depth,
+whether or not the file is a test: `src/routes/test/handler.ts` is relaxed
+too. Tooling that is not test code, such as a load-test harness, is not
+covered. The allowance follows
 the name and directory only, so a production module can opt into it by being
 named `*.test.ts` or placed under a `test/` directory, and nothing stops other
 production code importing it; review such names and paths outside your test

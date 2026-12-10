@@ -358,15 +358,22 @@ the issue that removes it; see [MIGRATION.md](./MIGRATION.md#adopting-30).
   other type-safety rule;
 - `.astro` frontmatter, which gets none of these rules.
 
-**Test-file allowance.** In files matching `**/*.{test,spec}.{ts,tsx,mts,cts}`
-or `**/{test,tests,__tests__}/**`, `no-explicit-any`, the five `no-unsafe-*`
+**Test-file allowance.** In test code, `no-explicit-any`, the five `no-unsafe-*`
 rules, `polygon/no-double-type-assertion` and `polygon/no-never-assertion` are
-off, for mocking ergonomics.
+off, for mocking ergonomics. Test code is a file matching any of:
+
+- `**/*.{test,spec}.{ts,tsx,mts,cts}`;
+- `**/{test,tests,__tests__,e2e,__fixtures__,__mocks__}/**`: every file
+  under a test, end-to-end, fixtures or mocks directory;
+- `**/vitest{.,-}setup.{ts,tsx,mts,cts}`, `**/vitest.*.setup.{ts,tsx,mts,cts}`
+  and `**/vitest.globalSetup.{ts,tsx,mts,cts}`: vitest setup files, by the
+  names our repositories use (vitest itself has no default name).
+
 `no-non-null-assertion` and `ban-ts-comment` stay on, and a disable in a test
 file needs a reason, as in production code. The globs are matched relative
-to the directory of the ESLint config in use, and the second one relaxes
-every file under any directory named `test`, `tests` or `__tests__`, at any
-depth, test or not. The allowance follows the file's name and directory
+to the directory of the ESLint config in use, and the directory glob relaxes
+every file under any directory with one of those names, at any depth, test
+or not. The allowance follows the file's name and directory
 only: a production module named `*.test.ts` or placed under a `test/`
 directory gets the relaxed rules, and nothing stops other production code
 importing it. Review new files with those names or paths outside your test
