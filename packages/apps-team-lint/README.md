@@ -10,6 +10,7 @@ copying config files.
 
 | From | To | Guide |
 | ---- | -- | ----- |
+| 2.x  | 3.0 | [MIGRATION.md](./MIGRATION.md#2x--30) |
 | 1.x  | 2.0 | [MIGRATION.md](./MIGRATION.md#1x--20) |
 | 0.x  | 1.0 | [MIGRATION.md](./MIGRATION.md#0x--10) |
 
@@ -115,8 +116,15 @@ export default defineConfig([
 ]);
 ```
 
-`eslint-plugin-astro` and `eslint-plugin-jsx-a11y` are provided transitively —
-no need to install them. `astro()` builds on `eslint-plugin-astro`'s recommended
+`eslint-plugin-astro` is provided transitively. `eslint-plugin-jsx-a11y`, which
+the accessibility ruleset needs, is an optional peer dependency: install it in a
+repository that uses `astro()` with accessibility on (the default):
+
+```bash
+pnpm add -D eslint-plugin-jsx-a11y
+```
+
+`astro()` builds on `eslint-plugin-astro`'s recommended
 config (the Astro parser, the `<script>`-extracting processor, and per-region
 globals: Node for the build-time frontmatter, browser for client `<script>`
 blocks) and adds:
@@ -147,8 +155,9 @@ not ESLint's. In a monorepo, still pass `tsconfigRootDir` to `typescript()` as
 usual.
 
 > **Expected install warning.** `eslint-plugin-jsx-a11y@6` declares an ESLint
-> `^3 – ^9` peer range, so pnpm prints an unmet-peer warning on ESLint 10. It is
-> harmless — the a11y rules run correctly on ESLint 10; the package simply
+> `^3 – ^9` peer range, so pnpm prints an unmet-peer warning on ESLint 10. This
+> is why it is an optional peer here rather than a dependency: repositories that
+> do not use `astro()` no longer see the warning. It is harmless — the a11y rules run correctly on ESLint 10; the package simply
 > hasn't widened its peer range yet (track upstream at
 > <https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues>). To silence it,
 > add to the consuming repo's `package.json`:
@@ -255,9 +264,44 @@ own config automatically.
 | Export | Options | What it configures |
 | --- | --- | --- |
 | `recommended(options?)` | `{ globals?: 'node' \| 'browser' \| Record<string, boolean> }` | Global ignores, import sorting (perfectionist), import-x rules, core rules (`no-param-reassign`, the [`export *` ban](#no-export-star), etc.), default-export exemptions for config files, Prettier compatibility, environment globals |
-| `typescript(options?)` | `{ tsconfigRootDir?: string }` — required in monorepo per-package configs | TS-ESLint recommended rules, type-aware linting (`projectService`), TS import resolver, `consistent-type-imports`, `no-floating-promises`, `no-explicit-any` (warn), [`polygon/no-discarded-typed-registry-chain`](#no-discarded-typed-registry-chain) |
+| `typescript(options?)` | `{ tsconfigRootDir?: string }` — required in monorepo per-package configs | TS-ESLint recommended rules, type-aware linting (`projectService`), TS import resolver, `consistent-type-imports`, `no-floating-promises`, the [type-safety rules](#type-safety-rules) (`no-explicit-any`, `no-non-null-assertion`, the five `no-unsafe-*` rules, `ban-ts-comment` with `@ts-expect-error` banned, [`polygon/no-double-type-assertion`](#no-double-type-assertion)) with a test-file allowance, [`polygon/no-discarded-typed-registry-chain`](#no-discarded-typed-registry-chain) |
 | `frontend()` | none | `no-default-export` exemption for `.tsx` files |
 | [`astro(options?)`](#astro-components) — imported from `@polygonlabs/apps-team-lint/astro` | `{ a11y?: boolean }` — accessibility ruleset, default `true` | `eslint-plugin-astro` recommended, `client-side-ts` processor (TypeScript in `<script>`), TypeScript parser + team import rules on the frontmatter, `astro/no-set-html-directive` error, jsx-a11y recommended (on by default) |
+
+## Type-safety rules
+
+`typescript()` enforces the team standard's ban on type escape hatches in
+production code. Each of these is an error:
+
+- `@typescript-eslint/no-explicit-any`
+- `@typescript-eslint/no-non-null-assertion`
+- `@typescript-eslint/no-unsafe-argument`, `no-unsafe-assignment`,
+  `no-unsafe-call`, `no-unsafe-member-access` and `no-unsafe-return`: using a
+  value typed `any`, wherever the `any` came from
+- `@typescript-eslint/ban-ts-comment`, with `@ts-expect-error` banned as well as
+  `@ts-ignore` and `@ts-nocheck`
+- [`polygon/no-double-type-assertion`](#no-double-type-assertion)
+
+Narrow instead of asserting: validate untyped data with a Zod schema, guard
+with `instanceof` or a type predicate, or fix the upstream type. Where a
+third-party type forces an assertion, keep one single assertion in a typed
+helper at that boundary.
+
+**Test-file allowance.** In files matching `**/*.{test,spec}.{ts,tsx}` or
+`**/{test,tests,__tests__}/**`, `no-explicit-any`, the five `no-unsafe-*` rules
+and `polygon/no-double-type-assertion` are off, and `@ts-expect-error` is
+allowed with a description, for mocking ergonomics. `no-non-null-assertion`
+stays on in tests. The globs are matched relative to the directory of the
+ESLint config in use. Test helpers outside them (such as `src/testing/`) count
+as production code unless your own config adds a block for them.
+
+Upgrading an existing repository with many violations? Record a baseline with
+`eslint . --suppress-all` and pay it down; see
+[MIGRATION.md](./MIGRATION.md#adopting-30).
+
+`astro()` turns the type-aware `no-unsafe-*` rules off inside `<script>`
+blocks, along with the other type-aware rules (see
+[Astro components](#astro-components)).
 
 ## Barrel exports
 
@@ -278,8 +322,28 @@ scoped `eslint-disable-next-line no-restricted-syntax -- reason`.
 ## Custom rules
 
 The `typescript()` preset registers an internal `polygon/*` plugin
-holding rules that catch failure modes specific to other
-`@polygonlabs/*` packages.
+holding the team's own rules.
+
+### no-double-type-assertion
+
+Flags a type assertion whose operand is itself an assertion to `unknown`
+or `any`: `x as unknown as T`, `<T>(<unknown>x)`, `x as any as T`. The
+inner hop erases the source type, so the outer assertion can claim any
+shape and TypeScript no longer checks that the two types overlap. A single
+`x as T` is still checked against the type of `x` and is not flagged.
+
+Enabled at `'error'` severity in production code and off in test files
+(see [Type-safety rules](#type-safety-rules)). It is a dedicated rule
+rather than a `no-restricted-syntax` selector so that it and the
+[`export *` ban](#no-export-star) cannot replace each other's options.
+
+```ts
+// flagged
+const user = body as unknown as User;
+
+// narrowed instead
+const user = UserSchema.parse(body);
+```
 
 ### no-discarded-typed-registry-chain
 
@@ -394,6 +458,8 @@ transitive dependency — no need to install it separately.
 This package provides lint *configuration*. Your repo still needs its own:
 
 - **`eslint`** and **`typescript`** as devDependencies (peer deps)
+- **`eslint-plugin-jsx-a11y`** as a devDependency, if you use `astro()` with
+  accessibility on (optional peer dep)
 - **`@commitlint/cli`** (the CLI runner — the config is provided by this package)
 - **`markdownlint-cli2`** (the CLI runner)
 - **`prettier`** and **`.prettierrc.json`** (Prettier config is not distributed here)
