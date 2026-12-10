@@ -269,6 +269,25 @@ describe('inline disables of the type-safety rules', () => {
     ).to.include(reasonedDisable);
   });
 
+  describe('a configuration comment is read as ESLint reads it, escapes included', () => {
+    // ESLint decodes a quoted key before looking the rule up, so each of
+    // these turns the rule off for the file.
+    for (const key of [
+      '"@typescript-eslint\\/no-explicit-any"',
+      '"@typescript-eslint/no-explicit-\\u0061ny"',
+      '"@typescript-eslint/no\\-explicit-any"',
+      '"@typescript-eslint\\/ban-ts-comment"',
+      '"@typescript-eslint/ban-ts-c\\u006fmment"',
+      '"@typescript-eslint/ban\\-ts-comment"'
+    ]) {
+      it(`reports \`/* eslint ${key}: "off" */\``, async () => {
+        expect(await ruleIdsFor(plant(`/* eslint ${key}: "off" */`), productionFile)).to.include(
+          reasonedDisable
+        );
+      });
+    }
+  });
+
   describe('ban-ts-comment may not be disabled in any form', () => {
     const banTsComment = '@typescript-eslint/ban-ts-comment';
 

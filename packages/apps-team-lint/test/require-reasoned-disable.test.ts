@@ -204,6 +204,19 @@ ruleTester.run('require-reasoned-disable', requireReasonedDisable, {
       options: [other, { never: [other] }],
       errors: [{ messageId: 'neverDisable' }]
     },
+    // A quoted key in a configuration comment is decoded as ESLint decodes
+    // it: `\uXXXX` becomes its character and a backslash before any other
+    // character is dropped, so each of these names the rule.
+    ...[`"no\\-var"`, `"no-v\\u0061r"`].map((key) => ({
+      code: code(`/* eslint ${key}: "off" */`),
+      options,
+      errors: [{ messageId: 'wideDisable' }]
+    })),
+    ...[`"no\\-console"`, `"no-c\\u006fnsole"`].map((key) => ({
+      code: code(`/* eslint ${key}: "off" */`),
+      options: [guarded, { never: [other] }],
+      errors: [{ messageId: 'neverDisable' }]
+    })),
     // Bare disables, every kind, with and without a reason.
     { code: code('/* eslint-disable */'), options, errors: [{ messageId: 'bareDisable' }] },
     {
