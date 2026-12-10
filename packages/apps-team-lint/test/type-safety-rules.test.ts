@@ -189,6 +189,22 @@ describe('test directories', () => {
       'polygon/no-double-type-assertion'
     );
   });
+
+  for (const path of [
+    'e2e/placeholder.ts',
+    '__fixtures__/placeholder.ts',
+    '__mocks__/placeholder.ts',
+    'vitest.setup.ts',
+    'vitest-setup.ts',
+    'vitest.browser.setup.ts',
+    'vitest.globalSetup.ts'
+  ]) {
+    it(`applies the test-file allowance to ${path}`, async () => {
+      expect(await ruleIdsFor(snippets.doubleUnknown, resolve(fixtures, path))).to.not.include(
+        'polygon/no-double-type-assertion'
+      );
+    });
+  }
 });
 
 describe('inline disables of the type-safety rules', () => {
