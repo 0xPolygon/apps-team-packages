@@ -404,10 +404,25 @@ types in `export type { … }`. A star re-export hides which names are
 types, so it silently pulls them through as values and slips past
 `@typescript-eslint/consistent-type-exports`.
 
+A star re-export of a generated module is exempt, because its names change
+whenever the generator runs and a hand-kept list would go stale. A
+specifier counts as generated when one of its path segments is `generated`
+or `__generated__` (`./generated/index`, `./generated`), or when the module
+is named `*.gen`, with or without a JS or TS extension (`./client.gen`,
+`./sdk.gen.ts`). Names that only contain the word, such as
+`../generated-utils`, `./generated.ts` or `./regenerated/index`, are not
+exempt.
+
 ESLint replaces rather than merges a rule's options across config
 objects, so if your own config sets `no-restricted-syntax`, repeat this
-selector in it. For output you do not own (a generated barrel), use a
-scoped `eslint-disable-next-line no-restricted-syntax -- reason`.
+selector in it:
+
+```js
+'ExportAllDeclaration:not([source.value=/(^|\\x2F)(generated|__generated__)(\\x2F|$)|\\.gen(\\.[cm]?[jt]sx?)?$/])'
+```
+
+For any other star re-export you cannot list, use a scoped
+`eslint-disable-next-line no-restricted-syntax -- reason`.
 
 ## Custom rules
 

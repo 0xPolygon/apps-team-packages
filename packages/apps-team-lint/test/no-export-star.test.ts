@@ -35,6 +35,37 @@ describe('export-star ban', () => {
     expect(await ruleIdsFor("export * as ns from './x.ts';\n")).to.include('no-restricted-syntax');
   });
 
+  // The boundary: a path segment named exactly `generated` or
+  // `__generated__`, or a module named `*.gen` (optionally with a JS/TS
+  // extension). A name that only contains "generated" is not generated code.
+  for (const specifier of [
+    './generated/index',
+    './generated',
+    './__generated__/types',
+    './client.gen',
+    './sdk.gen.ts'
+  ]) {
+    it(`allows \`export *\` from a generated module: ${specifier}`, async () => {
+      expect(await ruleIdsFor(`export * from '${specifier}';\n`)).to.not.include(
+        'no-restricted-syntax'
+      );
+    });
+  }
+
+  for (const specifier of [
+    './util',
+    '../generated-utils',
+    './generated.ts',
+    './regenerated/index',
+    './client.gene'
+  ]) {
+    it(`flags \`export *\` from a module that is not generated: ${specifier}`, async () => {
+      expect(await ruleIdsFor(`export * from '${specifier}';\n`)).to.include(
+        'no-restricted-syntax'
+      );
+    });
+  }
+
   it('allows explicit re-exports', async () => {
     const ids = await ruleIdsFor("export { a } from './x.ts';\nexport type { B } from './x.ts';\n");
     expect(ids).to.not.include('no-restricted-syntax');
