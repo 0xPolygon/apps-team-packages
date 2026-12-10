@@ -198,17 +198,16 @@ export class RegistryRouter<
       : MissingHandlersError<Exclude<keyof Ops, Implemented>>
   ): RouterType {
     // The `this:` annotation gates the call at compile time. Inside the
-    // function body the guard narrows `this` back to a router; it only
-    // fails for a receiver bound by hand (`toExpress.call(other)`).
-    if (!(this instanceof RegistryRouter)) {
-      throw new Error('RegistryRouter: toExpress() must be called on a RegistryRouter');
-    }
-    const handlers = this.handlers;
-    const authHandlers = this.authHandlers ?? {};
+    // function body, `this` is widened back to the concrete router (the
+    // type-only guard doesn't change the runtime). A single assertion: the
+    // conditional `this` type has the router as one of its branches.
+    const self = this as RegistryRouter<Ops, SchemeNames, AuthMap, Implemented>;
+    const handlers = self.handlers;
+    const authHandlers = self.authHandlers ?? {};
 
     const router = Router();
 
-    for (const op of listRegistryOperations(this.registry)) {
+    for (const op of listRegistryOperations(self.registry)) {
       const handler = (handlers as Record<string, Handler<Operation>>)[op.operationId];
       if (!handler) {
         // Defence in depth — the type system prevents this when the wiring
