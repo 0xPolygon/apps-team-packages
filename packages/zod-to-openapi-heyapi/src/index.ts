@@ -42,11 +42,11 @@
  * the SDK plugin's raw functions, which would collide on every operation
  * name). `@hey-api/openapi-ts` types the `plugins` slot as a closed union of
  * its own plugins, so this plugin's config does not fit it and needs
- * `as never` there, which `@polygonlabs/apps-team-lint` 3.0 reports (its
- * MIGRATION.md says how to keep that one line, with its reason).
- * `defineRegistryClientConfig` holds the same assertion inside this package,
- * where this package's ESLint config turns the rule off for this file until
- * the plugin config is typed against hey-api's plugin interface.
+ * `as never` there, which `@polygonlabs/apps-team-lint` 3.0 reports: keep
+ * that one line with a `// eslint-disable-next-line polygon/no-never-assertion`
+ * comment that gives the reason. `defineRegistryClientConfig` holds the same
+ * assertion, with the same comment, until the plugin config is typed against
+ * hey-api's plugin interface.
  *
  * See README.md for usage details and the "what doesn't get handled"
  * constraints.
@@ -752,6 +752,7 @@ export async function defineRegistryClientConfig(
   });
 
   const plugins: UserConfig['plugins'] = [
+    // eslint-disable-next-line polygon/no-never-assertion -- hey-api types the plugins slot as a closed union of its own plugins (TS2322 otherwise); removed by #106
     pluginConfig as never,
     // `@hey-api/typescript` emits wire-shape types into `types.gen.ts`
     // (e.g. `${Op}Response` typed as the unparsed JSON shape, with

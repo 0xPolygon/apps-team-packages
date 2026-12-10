@@ -50,6 +50,7 @@ const snippets = {
   nonNull: 'declare const m: Map<string, number>;\nexport const v = m.get("k")!;\n',
   doubleUnknown: 'declare const s: string;\nexport const n = s as unknown as number;\n',
   doubleAny: 'declare const s: string;\nexport const n = s as any as number;\n',
+  neverAssertion: 'declare const s: string;\nexport const n: number = s as never;\n',
   unsafeArgument:
     'declare const v: any;\ndeclare function f(n: number): void;\nf(v);\nexport {};\n',
   unsafeAssignment: 'declare const v: any;\nexport const n: number = v;\n',
@@ -70,6 +71,7 @@ describe('type-safety rules in production code', () => {
     ['nonNull', '@typescript-eslint/no-non-null-assertion'],
     ['doubleUnknown', 'polygon/no-double-type-assertion'],
     ['doubleAny', 'polygon/no-double-type-assertion'],
+    ['neverAssertion', 'polygon/no-never-assertion'],
     ['unsafeArgument', '@typescript-eslint/no-unsafe-argument'],
     ['unsafeAssignment', '@typescript-eslint/no-unsafe-assignment'],
     ['unsafeCall', '@typescript-eslint/no-unsafe-call'],
@@ -109,6 +111,7 @@ describe('test-file allowance', () => {
     ['explicitAny', '@typescript-eslint/no-explicit-any'],
     ['doubleUnknown', 'polygon/no-double-type-assertion'],
     ['doubleAny', 'polygon/no-double-type-assertion'],
+    ['neverAssertion', 'polygon/no-never-assertion'],
     ['unsafeArgument', '@typescript-eslint/no-unsafe-argument'],
     ['unsafeAssignment', '@typescript-eslint/no-unsafe-assignment'],
     ['unsafeCall', '@typescript-eslint/no-unsafe-call'],
@@ -165,7 +168,8 @@ describe('inline disables of the type-safety rules', () => {
     '@typescript-eslint/no-unsafe-member-access',
     '@typescript-eslint/no-unsafe-return',
     '@typescript-eslint/ban-ts-comment',
-    'polygon/no-double-type-assertion'
+    'polygon/no-double-type-assertion',
+    'polygon/no-never-assertion'
   ];
   const plant = (directive: string) => `${directive}\nexport const a = 1;\n`;
 

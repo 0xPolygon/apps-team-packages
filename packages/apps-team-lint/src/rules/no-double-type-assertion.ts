@@ -17,13 +17,9 @@
  * narrows a literal to its readonly literal type, and asserting that type to
  * a wider one is an ordinary single assertion.
  *
- * A single assertion to `never` (`x as never`, `<never>x`) is reported too.
- * `never` is assignable to every type, so its result fits wherever it is
- * used: one assertion with the same reach as `x as unknown as T`. Only the
- * `never` keyword is matched; an alias of it (`type N = never`) is not, since
- * the rule is syntactic. When the `as never` is itself the operand of another
- * assertion, the outer one is reported as a pair and the inner is not
- * reported again.
+ * A single assertion to `never` (`x as never`) is reported by its own rule,
+ * `no-never-assertion`; a pair with `never` inside (`x as never as T`) is
+ * reported here.
  *
  * Two assertions that are not directly stacked (split across statements, or
  * with a comma, conditional, logical or assignment expression, a call or an
@@ -68,23 +64,6 @@ function unwrap(node: TSESTree.Expression): TSESTree.Expression {
   return current;
 }
 
-function isNeverAssertion(node: Assertion): boolean {
-  return node.typeAnnotation.type === AST_NODE_TYPES.TSNeverKeyword;
-}
-
-// True when `node`, looking out through `satisfies` and `!`, is the operand of
-// another assertion, which `check` reports as the pair.
-function isOperandOfAssertion(node: Assertion): boolean {
-  let parent = node.parent;
-  while (
-    parent.type === AST_NODE_TYPES.TSSatisfiesExpression ||
-    parent.type === AST_NODE_TYPES.TSNonNullExpression
-  ) {
-    parent = parent.parent;
-  }
-  return isAssertion(parent);
-}
-
 function isConstAssertion(node: Assertion): boolean {
   const target = node.typeAnnotation;
   return (
@@ -100,13 +79,11 @@ export const noDoubleTypeAssertion = createRule({
     type: 'problem',
     docs: {
       description:
-        'Disallow a type assertion whose operand is itself a type assertion (`x as unknown as T`), and a single assertion to `never`, which both escape the check a single assertion gets.'
+        'Disallow a type assertion whose operand is itself a type assertion (`x as unknown as T`), which escapes the check a single assertion gets.'
     },
     messages: {
       doubleAssertion:
-        'This type assertion asserts the result of another type assertion, which escapes the check a single assertion gets. Narrow the value instead: validate it (e.g. a Zod schema), guard it (`instanceof`, a type predicate), or fix the upstream type. If a third-party type forces it, isolate one single assertion in a typed helper at the boundary.',
-      neverAssertion:
-        'This asserts a value to `never`, which is assignable to every type, so it escapes type checking as fully as `as unknown as T`. Narrow the value instead: validate it (e.g. a Zod schema), guard it (`instanceof`, a type predicate), or fix the upstream type. If a third-party type forces it, isolate one assertion to the precise type in a typed helper at the boundary.'
+        'This type assertion asserts the result of another type assertion, which escapes the check a single assertion gets. Narrow the value instead: validate it (e.g. a Zod schema), guard it (`instanceof`, a type predicate), or fix the upstream type. If a third-party type forces it, isolate one single assertion in a typed helper at the boundary.'
     },
     schema: []
   },
@@ -116,10 +93,6 @@ export const noDoubleTypeAssertion = createRule({
       const inner = unwrap(node.expression);
       if (isAssertion(inner) && !isConstAssertion(inner)) {
         context.report({ node, messageId: 'doubleAssertion' });
-        return;
-      }
-      if (isNeverAssertion(node) && !isOperandOfAssertion(node)) {
-        context.report({ node, messageId: 'neverAssertion' });
       }
     }
 

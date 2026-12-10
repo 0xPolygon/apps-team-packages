@@ -17,7 +17,8 @@ const typeSafetyRules = [
   '@typescript-eslint/no-unsafe-member-access',
   '@typescript-eslint/no-unsafe-return',
   '@typescript-eslint/ban-ts-comment',
-  'polygon/no-double-type-assertion'
+  'polygon/no-double-type-assertion',
+  'polygon/no-never-assertion'
 ];
 
 export interface TypeScriptOptions {
@@ -71,6 +72,7 @@ export function typescript(options?: TypeScriptOptions) {
           { 'ts-expect-error': 'allow-with-description', minimumDescriptionLength: 10 }
         ],
         'polygon/no-double-type-assertion': 'error',
+        'polygon/no-never-assertion': 'error',
         'polygon/require-reasoned-disable': ['error', ...typeSafetyRules],
         // Catches the partial-discard case in @polygonlabs/openapi-registry's
         // chainable API that the type-level `OperationsOf` brand can't detect.
@@ -80,7 +82,9 @@ export function typescript(options?: TypeScriptOptions) {
     },
     {
       // The standard's allowance for test files: `any`, unsafe use of `any`
-      // and double assertions are tolerated for mocking ergonomics.
+      // and double assertions are tolerated for mocking ergonomics, and so is
+      // `as never`, which reaches as far as a double assertion: reporting it
+      // here would only push a mock to `as unknown as T`.
       // `no-non-null-assertion` stays on: the standard applies it to tests
       // too. Each glob is paired with the TypeScript glob so the block never
       // reaches a file the TypeScript plugin is not registered for.
@@ -93,7 +97,8 @@ export function typescript(options?: TypeScriptOptions) {
         '@typescript-eslint/no-unsafe-call': 'off',
         '@typescript-eslint/no-unsafe-member-access': 'off',
         '@typescript-eslint/no-unsafe-return': 'off',
-        'polygon/no-double-type-assertion': 'off'
+        'polygon/no-double-type-assertion': 'off',
+        'polygon/no-never-assertion': 'off'
       }
     }
   );

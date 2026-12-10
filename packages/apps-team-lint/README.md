@@ -264,7 +264,7 @@ own config automatically.
 | Export | Options | What it configures |
 | --- | --- | --- |
 | `recommended(options?)` | `{ globals?: 'node' \| 'browser' \| Record<string, boolean> }` | Global ignores, import sorting (perfectionist), import-x rules, core rules (`no-param-reassign`, the [`export *` ban](#no-export-star), etc.), default-export exemptions for config files, Prettier compatibility, environment globals, unused disable directives as errors |
-| `typescript(options?)` | `{ tsconfigRootDir?: string }` — required in monorepo per-package configs | TS-ESLint recommended rules, type-aware linting (`projectService`), TS import resolver, `consistent-type-imports`, `no-floating-promises`, the [type-safety rules](#type-safety-rules) (`no-explicit-any`, `no-non-null-assertion`, the five `no-unsafe-*` rules, `ban-ts-comment`, [`polygon/no-double-type-assertion`](#no-double-type-assertion), each disable needing a reason: [`polygon/require-reasoned-disable`](#require-reasoned-disable)) with a test-file allowance, [`polygon/no-discarded-typed-registry-chain`](#no-discarded-typed-registry-chain) |
+| `typescript(options?)` | `{ tsconfigRootDir?: string }` — required in monorepo per-package configs | TS-ESLint recommended rules, type-aware linting (`projectService`), TS import resolver, `consistent-type-imports`, `no-floating-promises`, the [type-safety rules](#type-safety-rules) (`no-explicit-any`, `no-non-null-assertion`, the five `no-unsafe-*` rules, `ban-ts-comment`, [`polygon/no-double-type-assertion`](#no-double-type-assertion), [`polygon/no-never-assertion`](#no-never-assertion), each disable needing a reason: [`polygon/require-reasoned-disable`](#require-reasoned-disable)) with a test-file allowance, [`polygon/no-discarded-typed-registry-chain`](#no-discarded-typed-registry-chain) |
 | `frontend()` | none | `no-default-export` exemption for `.tsx` files |
 | [`astro(options?)`](#astro-components) — imported from `@polygonlabs/apps-team-lint/astro` | `{ a11y?: boolean }` — accessibility ruleset, default `true` | `eslint-plugin-astro` recommended, `client-side-ts` processor (TypeScript in `<script>`), TypeScript parser + team import rules on the frontmatter, `astro/no-set-html-directive` error, jsx-a11y recommended (on by default) |
 
@@ -280,6 +280,7 @@ own config automatically.
 - `@typescript-eslint/ban-ts-comment`: `@ts-ignore` and `@ts-nocheck`, and a
   `@ts-expect-error` without a description of at least ten characters
 - [`polygon/no-double-type-assertion`](#no-double-type-assertion)
+- [`polygon/no-never-assertion`](#no-never-assertion)
 - [`polygon/require-reasoned-disable`](#require-reasoned-disable): a disable of
   any rule above that is not on one line with a written reason
 
@@ -328,7 +329,8 @@ the issue that removes it; see [MIGRATION.md](./MIGRATION.md#adopting-30).
 
 **Test-file allowance.** In files matching `**/*.{test,spec}.{ts,tsx,mts,cts}`
 or `**/{test,tests,__tests__}/**`, `no-explicit-any`, the five `no-unsafe-*`
-rules and `polygon/no-double-type-assertion` are off, for mocking ergonomics.
+rules, `polygon/no-double-type-assertion` and `polygon/no-never-assertion` are
+off, for mocking ergonomics.
 `no-non-null-assertion` and `ban-ts-comment` stay on, and a disable in a test
 file needs a reason, as in production code. The globs are matched relative
 to the directory of the ESLint config in use, and the second one relaxes
@@ -381,11 +383,9 @@ pair can claim a shape a single `x as T` would be refused. A single `x as T`
 is still checked against the type of `x` and is not flagged, and neither is an
 inner `as const` (`(['a', 'b'] as const) as readonly string[]`).
 
-It also flags a single assertion to `never` (`x as never`, `<never>x`).
-`never` is assignable to every type, so `const user: User = body as never`
-escapes the check as fully as `body as unknown as User`, with one assertion.
-Only the `never` keyword is matched, not an alias of it. Inside a pair
-(`x as never as T`) only the pair is reported.
+A single assertion to `never` is left to
+[`no-never-assertion`](#no-never-assertion); a pair with `never` inside
+(`x as never as T`) is reported here.
 
 Two assertions that are not directly stacked are not flagged: split across
 statements, or with a comma, conditional, logical or assignment expression, a
@@ -404,6 +404,28 @@ const user = body as unknown as User;
 // narrowed instead
 const user = UserSchema.parse(body);
 ```
+
+### no-never-assertion
+
+Flags a single assertion to `never` (`x as never`, `<never>x`). `never` is
+assignable to every type, so `const user: User = body as never` escapes the
+check as fully as `body as unknown as User`, with one assertion. Only the
+`never` keyword is matched, not an alias of it; inside a pair
+(`x as never as T`) [`no-double-type-assertion`](#no-double-type-assertion)
+reports the pair instead. Using `never` as a type (`(): never`,
+`Promise<never>`) is not an assertion and is not flagged.
+
+`as never` has honest uses: making TypeScript accept a value in a slot whose
+type it cannot widen or resolve, such as a library's closed union. It is a
+rule of its own so that such a line can be kept with a reason, without
+turning off the double-assertion check:
+
+```ts
+// eslint-disable-next-line polygon/no-never-assertion -- the plugins slot is a closed union of the library's own plugins
+plugins: [customPlugin as never],
+```
+
+Enabled at `'error'` severity in production code and off in test files.
 
 ### require-reasoned-disable
 
