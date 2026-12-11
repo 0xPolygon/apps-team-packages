@@ -10,6 +10,7 @@ copying config files.
 
 | From | To | Guide |
 | ---- | -- | ----- |
+| 2.x  | 3.0 | [MIGRATION.md](./MIGRATION.md#2x--30) |
 | 1.x  | 2.0 | [MIGRATION.md](./MIGRATION.md#1x--20) |
 | 0.x  | 1.0 | [MIGRATION.md](./MIGRATION.md#0x--10) |
 
@@ -115,8 +116,15 @@ export default defineConfig([
 ]);
 ```
 
-`eslint-plugin-astro` and `eslint-plugin-jsx-a11y` are provided transitively —
-no need to install them. `astro()` builds on `eslint-plugin-astro`'s recommended
+`eslint-plugin-astro` is provided transitively. `eslint-plugin-jsx-a11y`, which
+the accessibility ruleset needs, is an optional peer dependency: install it in a
+repository that uses `astro()` with accessibility on (the default):
+
+```bash
+pnpm add -D eslint-plugin-jsx-a11y
+```
+
+`astro()` builds on `eslint-plugin-astro`'s recommended
 config (the Astro parser, the `<script>`-extracting processor, and per-region
 globals: Node for the build-time frontmatter, browser for client `<script>`
 blocks) and adds:
@@ -147,8 +155,9 @@ not ESLint's. In a monorepo, still pass `tsconfigRootDir` to `typescript()` as
 usual.
 
 > **Expected install warning.** `eslint-plugin-jsx-a11y@6` declares an ESLint
-> `^3 – ^9` peer range, so pnpm prints an unmet-peer warning on ESLint 10. It is
-> harmless — the a11y rules run correctly on ESLint 10; the package simply
+> `^3 – ^9` peer range, so pnpm prints an unmet-peer warning on ESLint 10. This
+> is why it is an optional peer here rather than a dependency: repositories that
+> do not use `astro()` no longer see the warning. It is harmless — the a11y rules run correctly on ESLint 10; the package simply
 > hasn't widened its peer range yet (track upstream at
 > <https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues>). To silence it,
 > add to the consuming repo's `package.json`:
@@ -254,10 +263,136 @@ own config automatically.
 
 | Export | Options | What it configures |
 | --- | --- | --- |
-| `recommended(options?)` | `{ globals?: 'node' \| 'browser' \| Record<string, boolean> }` | Global ignores, import sorting (perfectionist), import-x rules, core rules (`no-param-reassign`, the [`export *` ban](#no-export-star), etc.), default-export exemptions for config files, Prettier compatibility, environment globals |
-| `typescript(options?)` | `{ tsconfigRootDir?: string }` — required in monorepo per-package configs | TS-ESLint recommended rules, type-aware linting (`projectService`), TS import resolver, `consistent-type-imports`, `no-floating-promises`, `no-explicit-any` (warn), [`polygon/no-discarded-typed-registry-chain`](#no-discarded-typed-registry-chain) |
+| `recommended(options?)` | `{ globals?: 'node' \| 'browser' \| Record<string, boolean> }` | Global ignores, import sorting (perfectionist), import-x rules, core rules (`no-param-reassign`, the [`export *` ban](#no-export-star), etc.), default-export exemptions for config files, Prettier compatibility, environment globals, unused disable directives as errors |
+| `typescript(options?)` | `{ tsconfigRootDir?: string }` — required in monorepo per-package configs | TS-ESLint recommended rules, type-aware linting (`projectService`), TS import resolver, `consistent-type-imports`, `no-floating-promises`, the [type-safety rules](#type-safety-rules) (`no-explicit-any`, `no-non-null-assertion`, the five `no-unsafe-*` rules, `ban-ts-comment`, [`polygon/no-double-type-assertion`](#no-double-type-assertion), [`polygon/no-never-assertion`](#no-never-assertion), each disable needing a reason: [`polygon/require-reasoned-disable`](#require-reasoned-disable)) with a test-file allowance, [`polygon/no-discarded-typed-registry-chain`](#no-discarded-typed-registry-chain) |
 | `frontend()` | none | `no-default-export` exemption for `.tsx` files |
 | [`astro(options?)`](#astro-components) — imported from `@polygonlabs/apps-team-lint/astro` | `{ a11y?: boolean }` — accessibility ruleset, default `true` | `eslint-plugin-astro` recommended, `client-side-ts` processor (TypeScript in `<script>`), TypeScript parser + team import rules on the frontmatter, `astro/no-set-html-directive` error, jsx-a11y recommended (on by default) |
+
+## Type-safety rules
+
+`typescript()` reports these type escape hatches as errors:
+
+- `@typescript-eslint/no-explicit-any`
+- `@typescript-eslint/no-non-null-assertion`
+- `@typescript-eslint/no-unsafe-argument`, `no-unsafe-assignment`,
+  `no-unsafe-call`, `no-unsafe-member-access` and `no-unsafe-return`: using a
+  value typed `any`, wherever the `any` came from
+- `@typescript-eslint/ban-ts-comment`: `@ts-ignore` and `@ts-nocheck`, and a
+  `@ts-expect-error` without a description of at least ten characters
+- [`polygon/no-double-type-assertion`](#no-double-type-assertion)
+- [`polygon/no-never-assertion`](#no-never-assertion)
+- [`polygon/require-reasoned-disable`](#require-reasoned-disable): a disable of
+  any rule above that is not on one line with a written reason, and any
+  disable of `ban-ts-comment`, which may not be disabled at all
+
+They apply to `.ts`, `.tsx`, `.mts` and `.cts` files.
+
+Start at the boundary: validate untyped data with a schema where it enters; a
+bare `as T` on an `any` value passes these rules more cheaply, but is not the
+intended answer.
+
+The order of preference is:
+
+1. Narrow or validate: parse untyped data with a Zod schema, guard with
+   `instanceof` or a type predicate that actually checks the value, or fix
+   the upstream type.
+2. Where the language cannot express the type, a single assertion to the
+   precise type (`value as T`), or `as never` where nothing else fits.
+3. If what is left is still reported, keep that one line with a reason that
+   names the constraint.
+
+The messages of `polygon/no-double-type-assertion` and
+`polygon/no-never-assertion` give this order in full, and
+`polygon/require-reasoned-disable`'s message for a disable without a reason
+starts from its first step, and says to delete the directive if nothing on its
+line needs it (a rule cannot know which directives ESLint will find unused, so
+a disable that suppresses nothing gets this message as well as the unused
+directive error, and deleting it clears both). The typescript-eslint rules keep their own
+messages, which do not.
+
+**When the language cannot express it.** Some code needs an escape: a type
+TypeScript cannot infer, or a library that ships no types. Write it on one
+line, and say why:
+
+```ts
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- TS2545: a mixin constructor must take ...args: any[]
+type Constructor = new (...args: any[]) => object;
+
+// @ts-expect-error -- the library's types omit the optional second argument
+legacy.init(config, hooks);
+```
+
+A reasoned disable of `ban-ts-comment` is not possible: it would admit
+`@ts-ignore`, and `@ts-nocheck`, which turns the type checker off for the
+whole file. A TypeScript error the language cannot avoid takes a described
+`@ts-expect-error`, as above.
+
+The reason goes after `--` (with a space each side) and should name the
+constraint, so a reviewer can judge it and a later reader can tell when it no longer holds. A disable that
+no longer suppresses anything is a lint error, and TypeScript reports a
+`@ts-expect-error` whose error is gone, so a stale escape cannot stay behind. A whole file that cannot
+be typed (code generated against an untyped interface, for example) is turned
+off in your ESLint config instead, in a block whose comment says why and names
+the issue that removes it; see [MIGRATION.md](./MIGRATION.md#adopting-30).
+
+**Not checked.** These still pass lint, so review has to catch them:
+
+- a single assertion from `unknown` or `any` (`JSON.parse(raw) as User`);
+  typescript-eslint's `no-unsafe-type-assertion` reports these and is left
+  out for now (see [MIGRATION.md](./MIGRATION.md#what-30-does-not-check));
+- two assertions that are not directly stacked: split across statements, or
+  with a comma, conditional, logical or assignment expression, a call or an
+  `await` between them (`(0, x as unknown) as T`). This is a known limit:
+  the rule is syntactic and matches only an assertion whose operand is
+  itself an assertion;
+- an assertion to any type that evaluates to `never` other than the keyword
+  itself: an alias (`type N = never; x as N`), `never | never`,
+  `string & number` or `Extract<string, number>`, for the same reason;
+- a generic cast helper (`function cast<T>(x: unknown): T { return x as T; }`),
+  whose one assertion is from `unknown`;
+- a type predicate or assertion function that checks nothing
+  (`(x: unknown): x is User => true`, or an `asserts x is User` function
+  with an empty body);
+- whether a reason is true: the rule checks that one is written, and review
+  judges it;
+- a configuration comment that turns `polygon/require-reasoned-disable`
+  itself off or down to a warning
+  (`/* eslint polygon/require-reasoned-disable: "off" */`, or `"warn"`): a
+  rule that is off does not run, and a warning does not fail lint, so nothing
+  in this package can stop it; look for it in review. A block disable of the
+  rule, and a configuration comment that replaces its options, are reported;
+- `.astro` frontmatter, which gets none of these rules.
+
+**Test-file allowance.** In test code, `no-explicit-any`, `no-non-null-assertion`,
+the five `no-unsafe-*` rules, `polygon/no-double-type-assertion` and
+`polygon/no-never-assertion` are
+off, for mocking ergonomics. Test code is a file matching any of:
+
+- `**/*.{test,spec}.{ts,tsx,mts,cts}`;
+- `**/{test,tests,__tests__,e2e,__fixtures__,__mocks__}/**`: every file
+  under a test, end-to-end, fixtures or mocks directory;
+- `**/vitest{.,-}setup.{ts,tsx,mts,cts}`, `**/vitest.*.setup.{ts,tsx,mts,cts}`
+  and `**/vitest.globalSetup.{ts,tsx,mts,cts}`: vitest setup files, by the
+  names our repositories use (vitest itself has no default name).
+
+`ban-ts-comment` stays on, and a disable in a test
+file needs a reason, as in production code. The globs are matched relative
+to the directory of the ESLint config in use, and the directory glob relaxes
+every file under any directory with one of those names, at any depth, test
+or not. The allowance follows the file's name and directory
+only: a production module named `*.test.ts` or placed under a `test/`
+directory gets the relaxed rules, and nothing stops other production code
+importing it. Review new files with those names or paths outside your test
+suites. Test helpers outside the globs (such as `src/testing/`) count as
+production code unless your own config adds a block for them.
+
+Upgrading an existing repository with many violations? See
+[MIGRATION.md](./MIGRATION.md#adopting-30).
+
+`astro()` turns the type-aware `no-unsafe-*` rules off inside `<script>`
+blocks, along with the other type-aware rules (see
+[Astro components](#astro-components)); the other type-safety rules still run
+there.
 
 ## Barrel exports
 
@@ -270,16 +405,175 @@ types in `export type { … }`. A star re-export hides which names are
 types, so it silently pulls them through as values and slips past
 `@typescript-eslint/consistent-type-exports`.
 
+A star re-export of a generated module is exempt, because its names change
+whenever the generator runs and a hand-kept list would go stale. A
+specifier counts as generated when one of its path segments is `generated`
+or `__generated__` (`./generated/index`, `./generated`), or when the module
+is named `*.gen`, with or without a JS or TS extension (`./client.gen`,
+`./sdk.gen.ts`). Names that only contain the word, such as
+`../generated-utils`, `./generated.ts` or `./regenerated/index`, are not
+exempt. The exemption follows the specifier as written, not the file it
+resolves to: a hand-written module placed under `generated/`, named `*.gen`,
+or reached through a path that passes through `generated/..` is exempt too,
+and review has to catch it.
+
 ESLint replaces rather than merges a rule's options across config
 objects, so if your own config sets `no-restricted-syntax`, repeat this
-selector in it. For output you do not own (a generated barrel), use a
-scoped `eslint-disable-next-line no-restricted-syntax -- reason`.
+selector in it:
+
+```js
+'ExportAllDeclaration:not([source.value=/(^|\\x2F)(generated|__generated__)(\\x2F|$)|\\.gen(\\.[cm]?[jt]sx?)?$/])'
+```
+
+For any other star re-export you cannot list, use a scoped
+`eslint-disable-next-line no-restricted-syntax -- reason`.
 
 ## Custom rules
 
 The `typescript()` preset registers an internal `polygon/*` plugin
-holding rules that catch failure modes specific to other
-`@polygonlabs/*` packages.
+holding the team's own rules.
+
+### no-double-type-assertion
+
+Flags a type assertion whose operand is itself a type assertion:
+`x as unknown as T`, `<T><unknown>x`, `x as any as T`, `x as never as T`,
+`x as U as T` where `U` is an alias of `unknown`. Parentheses, `satisfies` and
+a non-null `!` between the two do not hide the pair:
+`(x as unknown satisfies unknown) as T` and `(x as unknown)! as T` are flagged.
+The inner hop changes the type the outer assertion is checked against, so the
+pair can claim a shape a single `x as T` would be refused. A single `x as T`
+is still checked against the type of `x` and is not flagged, and neither is an
+inner `as const` (`(['a', 'b'] as const) as readonly string[]`).
+
+A single assertion to `never` is left to
+[`no-never-assertion`](#no-never-assertion); a pair with `never` inside
+(`x as never as T`) is reported here.
+
+Two assertions that are not directly stacked are not flagged: split across
+statements, or with a comma, conditional, logical or assignment expression, a
+call or an `await` between them. That is a known limit of a syntactic rule;
+review has to catch it.
+
+Enabled at `'error'` severity in production code and off in test files
+(see [Type-safety rules](#type-safety-rules)). It is a dedicated rule
+rather than a `no-restricted-syntax` selector so that it and the
+[`export *` ban](#no-export-star) cannot replace each other's options.
+
+```ts
+// flagged
+const user = body as unknown as User;
+
+// narrowed instead
+const user = UserSchema.parse(body);
+```
+
+### no-never-assertion
+
+Flags a single assertion to `never` (`x as never`, `<never>x`). `never` is
+assignable to every type, so `const user: User = body as never` escapes the
+check as fully as `body as unknown as User`, with one assertion. Only the
+`never` keyword is matched, not another type that evaluates to `never` (an
+alias, `never | never`, `string & number`); inside a pair (`x as never as T`)
+[`no-double-type-assertion`](#no-double-type-assertion) reports the pair
+instead. `x as unknown as never` is reported by both rules, so keeping it
+takes a disable that names both:
+`// eslint-disable-next-line polygon/no-double-type-assertion, polygon/no-never-assertion -- <why>`.
+The other half: `x as never as T` is left to the double-assertion rule, so a
+config block that turns `no-double-type-assertion` off for a file and leaves
+`no-never-assertion` on lets that pair through unreported. Using `never` as a type (`(): never`,
+`Promise<never>`) is not an assertion and is not flagged.
+
+`as never` has honest uses: making TypeScript accept a value in a slot whose
+type it cannot widen or resolve, such as a library's closed union. It is a
+rule of its own so that such a line can be kept with a reason, without
+turning off the double-assertion check:
+
+```ts
+// eslint-disable-next-line polygon/no-never-assertion -- the plugins slot is a closed union of the library's own plugins
+plugins: [customPlugin as never],
+```
+
+Enabled at `'error'` severity in production code and off in test files.
+
+### require-reasoned-disable
+
+Lets a type-safety rule be turned off only for one line, and only with a
+written reason. Given the rules it guards (in `typescript()`, the
+[type-safety rules](#type-safety-rules)), it reports:
+
+- an `// eslint-disable-next-line` or `// eslint-disable-line` comment naming
+  one of them without a `-- <reason>` after the rule names, or with a reason
+  shorter than ten characters, counted after the `--`. (`typescript()` asks
+  ten characters of a `@ts-expect-error` description too, but
+  typescript-eslint counts that description from just after the directive,
+  the ` -- ` included, so `// @ts-expect-error -- abcdefg` passes.) A
+  `--` with nothing after it, a single `-` or an en or em dash in its place,
+  or `--` with no space around it is no separator to ESLint, which reads it
+  as part of the rule name; the rule reports it as a disable with no reason;
+- a `/* eslint-disable */` block comment naming one of them, with or without
+  a reason, since it reaches past one line;
+- a `/* eslint <rule>: ... */` configuration comment that names one of them,
+  whatever severity or options it sets, since the configuration already runs
+  them at `'error'` and an inline setting can only loosen them;
+- a bare disable that names no rule, in any form.
+
+Comments are parsed with the comment parser ESLint itself has installed
+(`ConfigCommentParser` from `@eslint/plugin-kit`, loaded from ESLint's own
+dependencies), so a rule name is read by the same code as the ESLint that
+runs the rule: a quoted name, or an escape inside a quoted key of a
+configuration comment (`"@typescript-eslint\/no-explicit-any"`), names the
+rule. A copy of the parser at another version could read a comment
+differently, so the package does not install one of its own; if ESLint's
+cannot be loaded, loading the package fails with an error saying so. This is
+tested with pnpm's `node_modules` layout; npm and yarn layouts have not been
+exercised.
+
+A rule listed under `{ never: [...] }` in its options may not be disabled in
+any form, with or without a reason. `typescript()` lists
+`@typescript-eslint/ban-ts-comment` there. The rule itself may not be
+disabled either, whatever its options say: a line disable of it cannot take
+effect, since its reports sit before the comment. Disables of other rules are not looked at,
+whatever their form.
+
+Setting this rule's options in your own config replaces the whole list
+`typescript()` passes, its `{ never }` entry included (the rule's own id is
+never-disabled regardless).
+The list is not exported, so to guard one more rule, copy it from
+[Type-safety rules](#type-safety-rules) and add yours:
+
+```js
+{
+  rules: {
+    'polygon/require-reasoned-disable': [
+      'error',
+      '@typescript-eslint/no-explicit-any',
+      '@typescript-eslint/no-non-null-assertion',
+      '@typescript-eslint/no-unsafe-argument',
+      '@typescript-eslint/no-unsafe-assignment',
+      '@typescript-eslint/no-unsafe-call',
+      '@typescript-eslint/no-unsafe-member-access',
+      '@typescript-eslint/no-unsafe-return',
+      'polygon/no-double-type-assertion',
+      'polygon/no-never-assertion',
+      'your-plugin/your-rule',
+      { never: ['@typescript-eslint/ban-ts-comment'] }
+    ]
+  }
+}
+```
+
+```ts
+// flagged: no reason
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const raw: any = legacy();
+
+// flagged: a block disable of a type-safety rule
+/* eslint-disable @typescript-eslint/no-explicit-any -- generated code */
+
+// allowed
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy() ships no types
+const raw: any = legacy();
+```
 
 ### no-discarded-typed-registry-chain
 
@@ -394,6 +688,8 @@ transitive dependency — no need to install it separately.
 This package provides lint *configuration*. Your repo still needs its own:
 
 - **`eslint`** and **`typescript`** as devDependencies (peer deps)
+- **`eslint-plugin-jsx-a11y`** as a devDependency, if you use `astro()` with
+  accessibility on (optional peer dep)
 - **`@commitlint/cli`** (the CLI runner — the config is provided by this package)
 - **`markdownlint-cli2`** (the CLI runner)
 - **`prettier`** and **`.prettierrc.json`** (Prettier config is not distributed here)

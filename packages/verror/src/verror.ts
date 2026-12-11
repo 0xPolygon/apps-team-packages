@@ -67,7 +67,7 @@ function serializeNode(safe: Error, sanitised: boolean): Record<string, unknown>
     ...native,
     ...(sanitised && Array.isArray(members)
       ? {
-          errors: members.map((m) =>
+          errors: members.map((m: unknown) =>
             m instanceof Error ? serializeNode(m, isSanitisedClone(m)) : m
           )
         }
@@ -162,7 +162,9 @@ export class VError extends Error {
     const name =
       (Object.prototype.hasOwnProperty.call(this, 'name') && this.name) ||
       this.constructor.name ||
-      this.constructor.prototype.name;
+      // `Function#prototype` is typed `any`; this constructor built an error,
+      // so its prototype is an `Error`.
+      (this.constructor.prototype as Error).name;
     return this.message ? `${name}: ${this.message}` : name;
   }
 
@@ -272,7 +274,8 @@ export class VError extends Error {
   static errorForEach(err: Error, func: (e: Error) => void): void {
     if (!(err instanceof Error)) throw new Error('err must be an Error');
     if (typeof func !== 'function') throw new Error('func (func) is required');
-    if ((err as unknown as Record<symbol, unknown>)[MULTIERROR_SYMBOL] === true) {
+    // `Error` declares no symbol keys; the marker is one, set on a prototype.
+    if ((err as Error & Record<symbol, unknown>)[MULTIERROR_SYMBOL] === true) {
       for (const e of (err as MultiError).errors) func(e);
     } else {
       func(err);
@@ -333,7 +336,8 @@ export class WError extends VError {
     // before any subclass instance-field initialisers have run. Any class
     // extending WError (or any class that sets the same marker on its own
     // prototype, e.g. `HTTPError`) is treated as a boundary wrapper.
-    (WError.prototype as unknown as Record<symbol, unknown>)[WERROR_SYMBOL] = true;
+    // `WError` declares no symbol keys; the marker is one.
+    (WError.prototype as WError & Record<symbol, unknown>)[WERROR_SYMBOL] = true;
   }
 
   // Type-narrowing constructor: WError exists to wrap something, so

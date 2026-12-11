@@ -52,7 +52,6 @@ export async function setup(): Promise<void> {
     // `ApiRegistryShorthands | AnyString | JsonSchema` — the JsonSchema
     // branch is "pass the parsed spec directly" but it isn't exposed
     // cleanly in the public types, so a single cast is unavoidable.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     input: spec as any,
     output: {
       path: generatedDir,

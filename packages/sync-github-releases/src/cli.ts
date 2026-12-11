@@ -164,8 +164,14 @@ const ensureClone = (repo: string, defaultBranch: string, token: string): string
 };
 
 interface PnpmListEntry {
-  name?: string;
+  name?: string | null;
   path: string;
+}
+
+function isPnpmListEntry(value: unknown): value is PnpmListEntry {
+  if (typeof value !== 'object' || value === null) return false;
+  if (!('path' in value) || typeof value.path !== 'string') return false;
+  return !('name' in value) || value.name == null || typeof value.name === 'string';
 }
 
 /**
@@ -217,7 +223,10 @@ const buildPackageChangelogMap = (repoRoot: string): Map<string, string> => {
     return map;
   }
 
-  const entries: PnpmListEntry[] = JSON.parse(json);
+  const entries: unknown = JSON.parse(json);
+  if (!Array.isArray(entries) || !entries.every(isPnpmListEntry)) {
+    throw new Error(`pnpm m ls returned an unexpected shape in ${repoRoot}`);
+  }
   for (const entry of entries) {
     if (!entry.name) continue;
     const changelog = join(entry.path, 'CHANGELOG.md');
