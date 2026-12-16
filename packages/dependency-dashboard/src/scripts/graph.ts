@@ -378,6 +378,43 @@ export function outsideLinksNote(count: number): string {
   return `↗ ${count} ${count === 1 ? 'link' : 'links'} out of view`;
 }
 
+// Cytoscape's node shapes, as its typings list them. A node's shape comes from
+// the config as a plain string and reaches the stylesheet through data(), which
+// cytoscape types as any; checking it here means a misspelt shape draws as the
+// default ellipse instead of reaching the renderer unchecked.
+const NODE_SHAPES: readonly cytoscape.Css.NodeShape[] = [
+  'rectangle',
+  'roundrectangle',
+  'ellipse',
+  'triangle',
+  'pentagon',
+  'hexagon',
+  'heptagon',
+  'octagon',
+  'star',
+  'barrel',
+  'diamond',
+  'vee',
+  'rhomboid',
+  'polygon',
+  'tag',
+  'round-rectangle',
+  'round-triangle',
+  'round-diamond',
+  'round-pentagon',
+  'round-hexagon',
+  'round-heptagon',
+  'round-octagon',
+  'round-tag',
+  'cut-rectangle',
+  'bottom-round-rectangle',
+  'concave-hexagon'
+];
+
+export function canvasNodeShape(value: unknown): cytoscape.Css.NodeShape {
+  return NODE_SHAPES.find((shape) => shape === value) ?? 'ellipse';
+}
+
 // ── Cytoscape styles ─────────────────────────────────────────────────────────
 // The stylesheet uses data-mapped values ('data(color)' etc.), which the
 // bundled cytoscape typings only model loosely — Stylesheet[] accepts them.
@@ -404,7 +441,7 @@ function buildStyles(config: DashboardConfig): cytoscape.StylesheetStyle[] {
         // A data-mapper function rather than 'data(shape)': the bundled typings
         // constrain `shape` to the NodeShape union, which the mapper-string form
         // can't satisfy without a cast.
-        shape: (ele: cytoscape.NodeSingular) => ele.data('shape'),
+        shape: (ele: cytoscape.NodeSingular) => canvasNodeShape(ele.data('shape')),
         'border-width': 2,
         'border-color': 'data(domainBorderColor)'
       }
