@@ -1,0 +1,771 @@
+/* Styles for the core's optional features: the flow renderer (lanes and matrix),
+   the link-facet rail section, the Loops rail section, the review chip and its
+   link table, and the notes popover.
+
+   A separate sheet from dashboard.css on purpose: a site imports it only when
+   its config switches one of these on, so a site that uses none of them ships
+   none of these rules. */
+
+/* ── Flow view surface ─────────────────────────────────────────────────────── */
+#flow-view,
+#links-view {
+  position: absolute;
+  inset: 0;
+  z-index: 2; /* above the canvas vignette, like the table */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 22px 18px;
+  background:
+    radial-gradient(rgba(124, 58, 237, 0.09) 1px, transparent 1px) 14px 14px / 28px 28px,
+    var(--bg-void);
+}
+
+/* A focus view has the banner floating over the top of the canvas. */
+#canvas-wrap:has(#focus-banner:not([hidden])) #flow-view {
+  padding-top: 58px;
+}
+
+#flow-view[hidden],
+#links-view[hidden] {
+  display: none;
+}
+
+#links-view {
+  z-index: 60; /* over the focus banner: the list replaces the view while open */
+  padding-top: 18px;
+}
+
+.flow-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  flex-shrink: 0;
+}
+
+.flow-title,
+.links-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-right: auto;
+}
+
+.flow-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  width: 100%;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.flow-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.flow-legend-line {
+  display: inline-block;
+  width: 22px;
+  border-top: 2px solid #cbd5e1;
+}
+
+.flow-legend-line--light {
+  border-top-width: 1px;
+  opacity: 0.55;
+}
+
+.flow-legend-line--dashed {
+  border-top-style: dashed;
+}
+
+.flow-legend-mark,
+.flow-legend-twin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid;
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.flow-legend-twin {
+  color: #fda4af;
+  border-color: #fb7185;
+}
+
+.flow-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: rgba(12, 20, 36, 0.82);
+  padding: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-default) transparent;
+}
+
+.flow-empty {
+  color: var(--text-secondary);
+  font-size: 13px;
+  padding: 24px 8px;
+}
+
+/* ── Lanes (SVG) ───────────────────────────────────────────────────────────── */
+.flow-svg {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.flow-caption {
+  fill: #5d7391;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+}
+
+.flow-rule {
+  stroke: var(--border-subtle);
+}
+
+.flow-heading {
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.flow-click {
+  cursor: pointer;
+}
+
+.flow-click:focus-visible {
+  outline: 2px solid var(--accent-mid);
+  outline-offset: 1px;
+}
+
+.flow-row > .flow-box,
+.flow-fold > rect {
+  fill: var(--bg-elevated);
+  stroke: var(--border-default);
+}
+
+.flow-row-label {
+  fill: var(--text-primary);
+}
+
+.flow-row.flow-click:hover > .flow-box,
+.flow-fold:hover > rect,
+.flow-row.is-hot > .flow-box {
+  stroke: var(--accent-mid);
+}
+
+/* A row with nothing found on its far side: a review target, never dropped. */
+.flow-row--flag > .flow-box {
+  stroke: #fbbf24;
+  stroke-dasharray: 4 3;
+}
+
+.flow-flag {
+  fill: #fbbf24;
+  font-size: 9px;
+}
+
+.flow-fold text {
+  fill: var(--text-secondary);
+}
+
+.flow-node > rect {
+  fill: #14244a;
+  stroke: var(--c);
+  stroke-width: 1.6;
+}
+
+.flow-node text {
+  fill: var(--text-primary);
+}
+
+/* A name too long for one line is written on two smaller ones. */
+.flow-node .flow-node-two {
+  font-size: 9.5px;
+}
+
+.flow-node--dashed > rect {
+  fill: #1c1a17;
+  stroke-dasharray: 4 3;
+}
+
+.flow-node:hover > rect,
+.flow-node.is-hot > rect {
+  stroke: #fbbf24;
+  stroke-width: 2.2;
+}
+
+/* The marker on an actor that is drawn on both sides. */
+.flow-twin circle {
+  fill: #3b0d1a;
+  stroke: #fb7185;
+}
+
+.flow-twin text {
+  fill: #fda4af;
+  font-size: 10px;
+  text-anchor: middle;
+}
+
+.flow-focus > .flow-click > rect {
+  fill: #14244a;
+  stroke: #f87171;
+  stroke-width: 1.8;
+}
+
+.flow-focus-name {
+  fill: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.flow-focus-sub {
+  fill: var(--text-secondary);
+  font-size: 9px;
+}
+
+.flow-inside > rect {
+  fill: #3b0d1a;
+  stroke: #fb7185;
+  stroke-dasharray: 3 3;
+}
+
+.flow-inside text {
+  fill: #fda4af;
+  font-size: 9px;
+}
+
+.flow-inside-list {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px dashed #fb7185;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.flow-inside-list ul {
+  margin: 6px 0 0 18px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  columns: 3 260px;
+}
+
+/* Lines. Colour (--c) is the kind of thing that travels; the pattern is how
+   sure the link is, and the two never share a channel. */
+.flow-line-path {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+}
+
+.flow-line-head {
+  fill: var(--c);
+}
+
+/* A wide invisible stroke so a thin line is easy to hover. */
+.flow-line-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10;
+}
+
+.flow-line--light .flow-line-path {
+  stroke-width: 1;
+}
+
+.flow-line--light {
+  opacity: 0.6;
+}
+
+.flow-line--dashed .flow-line-path {
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.flow-mark circle {
+  fill: #0c1424;
+  stroke-width: 1.2;
+}
+
+.flow-mark text {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.has-hot .flow-line:not(.is-hot) {
+  opacity: 0.12;
+}
+
+.has-hot .flow-line.is-hot .flow-line-path {
+  stroke-width: 2.6;
+}
+
+/* ── Matrix ────────────────────────────────────────────────────────────────── */
+.flow-matrix {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.flow-matrix th,
+.flow-matrix td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border-faint);
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.flow-matrix thead th {
+  position: sticky;
+  top: -12px; /* the scroll box's padding */
+  z-index: 2;
+  background: #0c1424;
+  vertical-align: bottom;
+}
+
+.fm-corner {
+  color: #5d7391;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.flow-matrix th.fm-col {
+  height: 150px;
+  padding: 0 1px 6px;
+  border-left: 1px solid var(--border-faint);
+}
+
+.fm-col-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.fm-col-btn span {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  max-height: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fm-col-btn:hover {
+  color: var(--text-primary);
+}
+
+.fm-col--flag .fm-col-btn {
+  color: #fbbf24;
+}
+
+.fm-col-flag {
+  margin-top: 4px;
+}
+
+.fm-group td {
+  background: var(--bg-elevated);
+  font-size: 12px;
+}
+
+.fm-toggle,
+.fm-open,
+.fm-msg {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+
+.fm-toggle {
+  width: 16px;
+  color: var(--text-secondary);
+}
+
+.fm-open {
+  font-weight: 700;
+  color: #5eead4;
+}
+
+.fm-open:hover,
+.fm-msg:hover {
+  text-decoration: underline;
+}
+
+/* The group heading stays in view while the columns scroll sideways under it. */
+.fm-group-in {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+}
+
+.fm-group-meta {
+  color: var(--text-secondary);
+  margin-left: 8px;
+}
+
+/* The name column stays put while the actor columns scroll under it. */
+.flow-matrix tbody th,
+.flow-matrix thead th:first-child {
+  position: sticky;
+  left: -12px;
+  z-index: 1;
+  background: #0c1424;
+}
+
+.flow-matrix thead th:first-child {
+  z-index: 3;
+}
+
+.fm-row th {
+  box-shadow: inset 3px 0 0 transparent;
+}
+
+.fm-row--flag th {
+  box-shadow: inset 3px 0 0 #fbbf24;
+}
+
+.flow-details {
+  margin-left: 0;
+}
+
+.flow-matrix td.fm-c {
+  text-align: center;
+  padding: 3px 2px;
+  border-left: 1px solid var(--border-faint);
+}
+
+.fm-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 19px;
+  padding: 0 3px;
+  border-radius: 4px;
+  border: 1.5px solid var(--c);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--c);
+}
+
+/* Filled where the actor emits, outlined where it receives. */
+.fm-cell--emit {
+  background: var(--c);
+  color: #06121f;
+}
+
+.fm-cell--both {
+  background: color-mix(in srgb, var(--c) 30%, transparent);
+  color: #fff;
+}
+
+.fm-cell--light {
+  opacity: 0.6;
+  border-width: 1px;
+}
+
+/* Hatched and dashed: marked for review, readable without colour. */
+.fm-cell--dashed {
+  border-style: dashed;
+  color: var(--c);
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--c) 35%, transparent) 4px 6px
+  );
+}
+
+.fm-mark {
+  margin-left: 1px;
+}
+
+.fm-sum {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  border-left: 1px solid var(--border-faint);
+}
+
+.fm-flag {
+  color: #fbbf24;
+  font-size: 10px;
+  margin-left: 8px;
+}
+
+.flow-legend .fm-cell {
+  margin-right: 2px;
+}
+
+/* ── Focus banner: Graph | Flow ────────────────────────────────────────────── */
+.focus-renderer {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.focus-renderer .focus-nav-btn.is-active {
+  background: rgba(124, 58, 237, 0.3);
+  border-color: rgba(124, 58, 237, 0.55);
+  color: var(--accent-bright);
+  font-weight: 700;
+}
+
+/* ── Review chip and link table ────────────────────────────────────────────── */
+.review-chip {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  z-index: 55;
+  background: rgba(180, 83, 9, 0.18);
+  border: 1px dashed #fbbf24;
+  border-radius: var(--radius-pill);
+  padding: 5px 13px;
+  color: #fbbf24;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.review-chip:hover {
+  background: rgba(180, 83, 9, 0.34);
+  color: #fcd34d;
+}
+
+.review-chip[hidden] {
+  display: none;
+}
+
+#links-view .tbl-toolbar {
+  gap: 14px;
+}
+
+.links-table td {
+  vertical-align: top;
+}
+
+.links-via {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+/* A link with a caveat (Edge.caveat), wherever it is listed. */
+.conn-badge-caveat {
+  border: 1px dashed #fb923c;
+  color: #fdba74;
+  background: rgba(251, 146, 60, 0.12);
+  text-transform: none;
+  white-space: normal;
+}
+
+/* ── Rail: link-facet rows and loops ───────────────────────────────────────── */
+.rail-loops {
+  list-style: none;
+  padding: 0 12px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 220px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.rail-loop + .rail-loop {
+  border-top: 1px solid var(--border-faint);
+}
+
+/* One button per loop, one member per line: rows of different name lengths
+   still line up, and the rule between rows says where one loop ends. */
+.rail-loop-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  background: none;
+  border: none;
+  border-left: 2px solid transparent;
+  padding: 4px 0 4px 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.rail-loop-btn:hover,
+.rail-loop-btn:focus-visible {
+  color: var(--text-primary);
+  border-left-color: #fda4af;
+  background: rgba(253, 164, 175, 0.07);
+}
+
+.rail-loop-end {
+  overflow-wrap: anywhere;
+}
+
+.rail-loop-mark,
+.rail-loop-ring {
+  color: #fda4af;
+}
+
+.rail-loop-none {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* ── Notes popover ─────────────────────────────────────────────────────────── */
+.data-notes-btn {
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fbbf24;
+}
+
+.data-notes-btn .info-icon {
+  color: #0c1424;
+  background: #fbbf24;
+  font-weight: 700;
+}
+
+.data-notes-popover {
+  min-width: 440px;
+  max-width: 520px;
+  max-height: 72vh;
+  overflow-y: auto;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* ── Loop focus: what each side needs ──────────────────────────────────────── */
+.loop-needs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.loop-needs th,
+.loop-needs td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 6px 6px 0;
+  border-top: 1px solid var(--border-faint);
+}
+
+.loop-needs thead th {
+  border-top: none;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.loop-needs tbody th {
+  width: 38%;
+  font-weight: 400;
+}
+
+.loop-needs ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.loop-member {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.loop-member:hover {
+  text-decoration: underline;
+}
+
+.loop-none {
+  color: var(--text-muted);
+}
+
+/* ── A focus whose neighbours the rail hides ───────────────────────────────── */
+.lone-note {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 64px);
+  transform: translateX(-50%);
+  z-index: 40;
+  max-width: min(520px, 80%);
+  background: rgba(12, 20, 36, 0.94);
+  border: 1px dashed rgba(251, 191, 36, 0.55);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.lone-note[hidden] {
+  display: none;
+}
+
+.lone-note-title {
+  margin: 0 0 6px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.lone-note ul {
+  margin: 0 0 10px;
+  padding-left: 16px;
+}
+
+.lone-note li {
+  margin: 2px 0;
+}
+
+.lone-note strong {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+.lone-note-type,
+.lone-note-more {
+  color: var(--text-muted);
+}
+
+.lone-note q {
+  color: #fbbf24;
+}

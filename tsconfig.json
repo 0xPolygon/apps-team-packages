@@ -7,6 +7,9 @@
       "path": "packages/apps-team-lint"
     },
     {
+      "path": "packages/dependency-dashboard"
+    },
+    {
       "path": "packages/express"
     },
     {
