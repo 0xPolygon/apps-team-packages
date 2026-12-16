@@ -1,6 +1,6 @@
 {
   "name": "@polygonlabs/dependency-dashboard",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Schema-neutral Astro dependency dashboard: give it a model of entities and edges plus a config, and it renders a launchpad, scope rail, graph, table, flow view, inspect panel and search, with URL-addressable state.",
   "license": "Apache-2.0",
   "type": "module",
