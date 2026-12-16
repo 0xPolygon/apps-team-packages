@@ -35,7 +35,8 @@ export class HTTPError extends VError {
     // HTTPError is a boundary class by definition. The marker is on the
     // prototype so every subclass (BadRequest, NotFound, GeneralError, …)
     // inherits W-semantics with no per-class wiring.
-    (HTTPError.prototype as unknown as Record<symbol, unknown>)[WERROR_SYMBOL] = true;
+    // `HTTPError` declares no symbol keys; the marker is one.
+    (HTTPError.prototype as HTTPError & Record<symbol, unknown>)[WERROR_SYMBOL] = true;
   }
 
   override toJSON(): Record<string, unknown> {

@@ -31,6 +31,14 @@ export function recommended(options?: RecommendedOptions) {
   return defineConfig([
     globalIgnores(['**/dist']),
     {
+      // A disable that no longer suppresses anything carries a reason that is
+      // no longer true; it fails lint so it is deleted (`eslint --fix` does).
+      name: '@polygonlabs/apps-team-lint/unused-disable-directives',
+      linterOptions: {
+        reportUnusedDisableDirectives: 'error'
+      }
+    },
+    {
       name: '@polygonlabs/apps-team-lint/import-sorting',
       files: [allCodeFiles],
       plugins: {
@@ -67,7 +75,15 @@ export function recommended(options?: RecommendedOptions) {
         'no-restricted-syntax': [
           'error',
           {
-            selector: 'ExportAllDeclaration',
+            // A star re-export of a generated module is exempt: its names
+            // change whenever the generator runs, so a hand-kept list would
+            // go stale. A specifier is generated when a path segment is
+            // `generated` or `__generated__` (`./generated/index`,
+            // `./generated`), or the module is named `*.gen` with or without
+            // a JS/TS extension (`./client.gen`, `./sdk.gen.ts`). `/` is
+            // written `\x2F` because esquery ends a regex at a bare `/`.
+            selector:
+              'ExportAllDeclaration:not([source.value=/(^|\\x2F)(generated|__generated__)(\\x2F|$)|\\.gen(\\.[cm]?[jt]sx?)?$/])',
             message:
               'Use explicit `export { … }` / `export type { … }` re-exports; `export *` hides which names are types (team standard: explicit barrels).'
           }

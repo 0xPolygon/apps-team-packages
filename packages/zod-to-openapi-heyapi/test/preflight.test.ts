@@ -45,9 +45,7 @@ async function buildConfig() {
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const runHandler = (config: Awaited<ReturnType<typeof buildConfig>>, sdk: any): void => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   config.handler({ plugin: makeStubPlugin(sdk) as any });
 };
 

@@ -82,11 +82,12 @@ describe('codec round-trip via the response transformer', () => {
     const { data, error } = await getCodecObject();
     expect(error).toBeUndefined();
     expect(data).toBeDefined();
-    expect(typeof data!.amount).toBe('bigint');
-    expect(data!.amount).toBe(999999999999n);
-    expect(typeof data!.fee).toBe('string');
-    expect(data!.fee).toBe('1.50');
-    expect(data!.id).toBe('tx_001');
+    if (data === undefined) throw new Error('expected a response body');
+    expect(typeof data.amount).toBe('bigint');
+    expect(data.amount).toBe(999999999999n);
+    expect(typeof data.fee).toBe('string');
+    expect(data.fee).toBe('1.50');
+    expect(data.id).toBe('tx_001');
   });
 
   it('decodes ISO datetime wire strings to Date instances', async () => {
@@ -97,8 +98,9 @@ describe('codec round-trip via the response transformer', () => {
     );
 
     const { data } = await getDateField();
-    expect(data!.occurredAt).toBeInstanceOf(Date);
-    expect(data!.occurredAt.toISOString()).toBe('2025-04-28T13:45:00.000Z');
+    if (data === undefined) throw new Error('expected a response body');
+    expect(data.occurredAt).toBeInstanceOf(Date);
+    expect(data.occurredAt.toISOString()).toBe('2025-04-28T13:45:00.000Z');
   });
 
   it('passes through non-codec scalars unchanged', async () => {
@@ -107,7 +109,8 @@ describe('codec round-trip via the response transformer', () => {
     );
 
     const { data } = await getScalarString();
-    expect(data!.value).toBe('plain');
+    if (data === undefined) throw new Error('expected a response body');
+    expect(data.value).toBe('plain');
   });
 
   it('throws via parseAsync when the wire data is malformed', async () => {
@@ -254,7 +257,8 @@ describe('input-side codec encoding via the SDK wrapper', () => {
     const { data } = await listRecentEvents({ query: { since } });
     expect(data).toEqual({ value: 'ok' });
     expect(url).toBeDefined();
-    const parsed = new URL(url!);
+    if (url === undefined) throw new Error('expected the request URL to be captured');
+    const parsed = new URL(url);
     expect(parsed.searchParams.get('since')).toBe('2026-04-28T13:45:00.000Z');
   });
 
@@ -272,7 +276,8 @@ describe('input-side codec encoding via the SDK wrapper', () => {
 
     const { data } = await listRecentEvents({ query: { since: undefined } });
     expect(data).toEqual({ value: 'ok' });
-    const parsed = new URL(url!);
+    if (url === undefined) throw new Error('expected the request URL to be captured');
+    const parsed = new URL(url);
     expect(parsed.searchParams.has('since')).toBe(false);
   });
 
@@ -373,10 +378,7 @@ describe('input-side codec encoding via the SDK wrapper', () => {
       })
     );
 
-    await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      listRecentEvents({ query: { since: 'not-a-date' as any } })
-    ).rejects.toThrow();
+    await expect(listRecentEvents({ query: { since: 'not-a-date' as any } })).rejects.toThrow();
     expect(hit).toBe(false);
   });
 });
@@ -486,7 +488,9 @@ describe('TanStack Query factory output (codec round-trip)', () => {
       meta: undefined
     };
 
-    const data = await opts.queryFn!(ctx);
+    if (opts.queryFn === undefined)
+      throw new Error('expected generated query options to carry a queryFn');
+    const data = await opts.queryFn(ctx);
     expect(data).toEqual({ value: 'ok' });
     expect(url).toContain('/fixtures/blocks/9007199254740993');
   });

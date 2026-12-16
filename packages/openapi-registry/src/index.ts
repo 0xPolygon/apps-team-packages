@@ -78,6 +78,25 @@ export type SecuritySchemeObject = {
 };
 
 /**
+ * Re-types a registry with a larger operations accumulator after
+ * `registerPath` has registered the new route on it. The accumulator is
+ * type-level only (`ops` is declared, never set), so the registry object
+ * itself is unchanged and is returned as-is, keeping `registerPath`'s
+ * chain on one instance. `NextOps extends Ops` limits the assertion to
+ * adding operations. It is a function rather than an inline `this as ...`
+ * because TypeScript does not find the polymorphic `this` type comparable
+ * with the widened class type.
+ */
+function withMoreOps<
+  Ops extends Record<string, RouteWithOpId>,
+  Schemes extends Record<string, true>,
+  E extends StandardErrorOptions,
+  NextOps extends Ops
+>(registry: TypedRegistry<Ops, Schemes, E>): TypedRegistry<NextOps, Schemes, E> {
+  return registry as TypedRegistry<NextOps, Schemes, E>;
+}
+
+/**
  * Fluent OpenAPI registry. `registerPath` and `registerSecurityScheme`
  * return a `TypedRegistry` typed with the just-registered entry added;
  * `with(fn)` runs a domain helper and returns the helper's result
@@ -181,11 +200,7 @@ export class TypedRegistry<
       }
     } as O;
     this.inner.registerPath(merged);
-    return this as unknown as TypedRegistry<
-      Ops & { [K in O['operationId']]: MergedRoute<O, E> },
-      Schemes,
-      E
-    >;
+    return withMoreOps<Ops, Schemes, E, Ops & { [K in O['operationId']]: MergedRoute<O, E> }>(this);
   }
 
   /**
@@ -209,7 +224,7 @@ export class TypedRegistry<
     scheme: SecuritySchemeObject
   ): TypedRegistry<Ops, Schemes & { [K in N]: true }, E> {
     this.inner.registerComponent('securitySchemes', name, scheme);
-    return this as unknown as TypedRegistry<Ops, Schemes & { [K in N]: true }, E>;
+    return this as TypedRegistry<Ops, Schemes & { [K in N]: true }, E>;
   }
 
   /**
