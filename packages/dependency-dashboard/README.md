@@ -135,6 +135,7 @@ link. These are switched on per config, and a site that uses none of them gets n
 | `view.maxFitZoom` | A fit never magnifies past this, so one lone node does not fill the canvas | A size rule, nothing about the dataset |
 | `view.rankExactMatches` | Search lists the exact name first, then names starting with the query | Any dataset has names contained in longer names |
 | `edgeKinds[].chip` | The words for a kind on a connection in the inspect panel and the loop table, instead of its key | A key is an identifier; the config supplies the words |
+| `launchpad.blastChainLabel` | The words the blast-radius leaderboard's subtitle uses for what a chain of dependencies runs through ("runtime dependencies"), instead of the counting edge kinds' labels joined by "or" | A site that counts many edge kinds would otherwise get a list that runs on |
 | `inspect.connectionTitles` | Other headings than "Depends on" and "Used by" for one entity's two connection lists | Not every edge a dataset models reads as a dependency in that direction |
 
 The flow renderer always reads left to right, and it draws an actor that is on both sides twice.
@@ -169,5 +170,6 @@ Three things to know when switching these on:
 `test/` runs against an invented dataset in `test/fixtures/` (in the repository, not in the
 published package): the config validator (`config.test.ts`), the escaping of model values
 and the prototype-key guard (`security.test.ts`), the canvas hover text (`edge-hover.test.ts`),
-the URL codec (`route.test.ts`), what each focus and scope shows (`scope.test.ts`) and the
-flow view (`flow.test.ts`).
+the URL codec (`route.test.ts`), what each focus and scope shows (`scope.test.ts`), the
+flow view (`flow.test.ts`), the canvas's parallel lines and out-of-view marks (`canvas.test.ts`)
+and the leaderboard's wording (`markup.test.ts`).

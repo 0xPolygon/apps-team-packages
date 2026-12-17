@@ -397,6 +397,10 @@ export interface DashboardConfig {
     // The prompt under the hero search once a "pick an X" card is clicked.
     // Defaults to the core's own wording.
     searchHint?: string;
+    // The words the blast-radius leaderboard's subtitle uses for what the chain
+    // runs through ("runtime dependencies"). Defaults to the blastRadius edge
+    // kinds' labels joined by "or", then "dependencies".
+    blastChainLabel?: string;
     cards: LaunchpadCardConfig[];
     // One tile row per facet, routing to the table filtered to one value.
     facetTiles?: FacetTileConfig[];

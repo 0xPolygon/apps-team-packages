@@ -18,6 +18,21 @@ function attr(value: string): string {
   return text(value).replace(/"/g, '&quot;');
 }
 
+// What the blast-radius leaderboard's subtitle says the chain runs through.
+// Blast radius counts only the edge kinds flagged blastRadius, so by default the
+// sentence names those. Mid-sentence, so in lower case: a label is written for a
+// heading. A site that counts many kinds names them itself
+// (config.launchpad.blastChainLabel), since a list of every kind runs on.
+// Returned unescaped: Astro escapes it where the page interpolates it.
+export function blastChainText({ config }: { config: DashboardConfig }): string {
+  if (config.launchpad.blastChainLabel !== undefined) return config.launchpad.blastChainLabel;
+  const blastKindLabels = config.edgeKinds
+    .filter((k) => k.blastRadius)
+    .map((k) => k.label.toLowerCase())
+    .join(' or ');
+  return blastKindLabels === '' ? 'dependencies' : `${blastKindLabels} dependencies`;
+}
+
 export function launchpadCardsHTML({ config }: { config: DashboardConfig }): string {
   return config.launchpad.cards
     .map(
