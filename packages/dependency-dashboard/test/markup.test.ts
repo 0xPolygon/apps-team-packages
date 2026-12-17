@@ -31,4 +31,14 @@ describe('the leaderboard subtitle', () => {
     };
     expect(blastChainText({ config })).equal('runtime dependencies');
   });
+
+  // Catches an empty setting leaving a gap in the sentence.
+  it('treats empty or blank words as unset', () => {
+    for (const blastChainLabel of ['', '   ']) {
+      const config = { ...counting, launchpad: { ...counting.launchpad, blastChainLabel } };
+      expect(blastChainText({ config }), JSON.stringify(blastChainLabel)).equal(
+        'calls or needs dependencies'
+      );
+    }
+  });
 });

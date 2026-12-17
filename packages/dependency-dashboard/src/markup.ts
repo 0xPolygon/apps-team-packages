@@ -25,7 +25,8 @@ function attr(value: string): string {
 // (config.launchpad.blastChainLabel), since a list of every kind runs on.
 // Returned unescaped: Astro escapes it where the page interpolates it.
 export function blastChainText({ config }: { config: DashboardConfig }): string {
-  if (config.launchpad.blastChainLabel !== undefined) return config.launchpad.blastChainLabel;
+  const label = config.launchpad.blastChainLabel;
+  if (label !== undefined && label.trim() !== '') return label;
   const blastKindLabels = config.edgeKinds
     .filter((k) => k.blastRadius)
     .map((k) => k.label.toLowerCase())
