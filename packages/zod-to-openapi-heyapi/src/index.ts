@@ -1579,13 +1579,23 @@ function emitSdkWrapper({
   errorTransformerSymbol
 }: EmitSdkWrapperArgs): void {
   // Cross-file references — the SDK plugin and the typescript plugin emit
-  // these symbols. `referenceSymbol` creates a stub now and resolves it
-  // when those plugins register their nodes later in the codegen run, so
-  // forward references work. If hey-api ever drops `referenceSymbol` or
-  // we somehow run without it loaded, fail loudly rather than silently
-  // emit nothing — a wrapper-less op produces a `index.ts` that's
-  // missing exports, which is much harder to debug than a codegen-time
-  // throw.
+  // these symbols, and both run after this handler. Looking one up here
+  // would return a stub: a node that captures a stub keeps pointing at it
+  // after hey-api resolves it, and from @hey-api/openapi-ts 0.98.2 the
+  // import planner throws on a stub it finds in the dependency graph
+  // ("Illegal mutation of stub symbol"). So these are functions, and every
+  // use sits inside `dsl.lazy`, which builds the node during planning,
+  // when the symbol is registered and the lookup returns it directly.
+  //
+  // The lookups name no `tool` / `artifact`: hey-api 0.99 renamed that
+  // meta key (and its values), and a stub whose meta matches nothing never
+  // resolves ("Symbol finalName has not been resolved yet"). The remaining
+  // keys are the same in every supported version.
+  //
+  // If hey-api ever drops `referenceSymbol` or we somehow run without it
+  // loaded, fail loudly rather than silently emit nothing — a wrapper-less
+  // op produces a `index.ts` that's missing exports, which is much harder
+  // to debug than a codegen-time throw.
   const referenceSymbol = plugin.referenceSymbol;
   if (!referenceSymbol) {
     throw new Error(
@@ -1595,30 +1605,23 @@ function emitSdkWrapper({
     );
   }
 
-  const sdkSymbol = referenceSymbol.call(plugin, {
-    category: 'sdk',
-    resource: 'operation',
-    resourceId: opId,
-    tool: 'sdk'
-  });
+  const sdkSymbol = (): any =>
+    referenceSymbol.call(plugin, { category: 'sdk', resource: 'operation', resourceId: opId });
 
   const wrapperSymbol = plugin.symbol(opId, {
     meta: { category: 'sdk-wrapper', resource: 'operation', resourceId: opId }
   });
 
   // Cross-file references used regardless of which wrapper flavour we emit.
-  const opDataSymbol = referenceSymbol.call(plugin, {
-    category: 'type',
-    resource: 'operation',
-    resourceId: opId,
-    role: 'data',
-    tool: 'typescript'
-  });
-  const optionsSymbol = referenceSymbol.call(plugin, {
-    category: 'type',
-    resource: 'client-options',
-    tool: 'sdk'
-  });
+  const opDataSymbol = (): any =>
+    referenceSymbol.call(plugin, {
+      category: 'type',
+      resource: 'operation',
+      resourceId: opId,
+      role: 'data'
+    });
+  const optionsSymbol = (): any =>
+    referenceSymbol.call(plugin, { category: 'type', resource: 'client-options' });
 
   // The wrapper's `options` param is optional iff `${Op}Data` has no
   // required slot — same rule the SDK plugin uses via
@@ -1650,10 +1653,9 @@ function emitSdkWrapper({
   // runtime; the cast just gives the consumer's call site the right
   // static narrow when they pin `<true, 'data'>` etc.
   if (!inputSlots && !errorTransformerSymbol) {
-    const passthroughOptionsType = dsl
-      .type(optionsSymbol as any)
-      .generic(dsl.type(opDataSymbol as any))
-      .generic('ThrowOnError');
+    const passthroughOptionsType = dsl.lazy(() =>
+      dsl.type(optionsSymbol()).generic(dsl.type(opDataSymbol())).generic('ThrowOnError')
+    );
     const wrapPassThroughSymbol = plugin.querySymbol({
       category: 'type',
       resource: 'wrapper-error',
@@ -1701,7 +1703,7 @@ function emitSdkWrapper({
                 (dsl as any).return(
                   dsl.as(
                     dsl.as(
-                      (dsl(sdkSymbol as any).call('options') as any).await(),
+                      dsl.lazy(() => (dsl(sdkSymbol()).call('options') as any).await()),
                       dsl.type('unknown')
                     ),
                     awaited
@@ -1709,7 +1711,9 @@ function emitSdkWrapper({
                 )
               );
             }
-            return f.do((dsl(sdkSymbol as any).call('options') as any).await().return());
+            return f.do(
+              (dsl as any).return(dsl.lazy(() => (dsl(sdkSymbol()).call('options') as any).await()))
+            );
           })()
         )
     );
@@ -1770,10 +1774,12 @@ function emitSdkWrapper({
             ...slotEntries.map(([slot]) => dsl.type.literal(slot))
           );
 
-    const omitOpData = dsl
-      .type('Omit')
-      .generic(dsl.type(opDataSymbol as any))
-      .generic(slotKeyUnion() as any);
+    const omitOpData = dsl.lazy(() =>
+      dsl
+        .type('Omit')
+        .generic(dsl.type(opDataSymbol()))
+        .generic(slotKeyUnion() as any)
+    );
 
     const inputTypeExpr = (dsl.type.and as (...args: any[]) => unknown)(omitOpData, overrideObj);
 
@@ -1872,10 +1878,9 @@ function emitSdkWrapper({
     const mergedOptions = dsl.object();
     (mergedOptions as any).spread('options');
     (mergedOptions as any).spread('transformed');
-    const sdkOptionsTypeExpr = dsl
-      .type(optionsSymbol as any)
-      .generic(dsl.type(opDataSymbol as any))
-      .generic('ThrowOnError');
+    const sdkOptionsTypeExpr = dsl.lazy(() =>
+      dsl.type(optionsSymbol()).generic(dsl.type(opDataSymbol())).generic('ThrowOnError')
+    );
     mergedOptionsCast = dsl.as(mergedOptions as any, sdkOptionsTypeExpr as any);
   }
 
@@ -1902,7 +1907,6 @@ function emitSdkWrapper({
   // any registered error schema) leave the wire-shape value untouched
   // rather than throwing, so non-throwing callers keep their no-throw
   // contract on malformed responses.
-  const wrapperOptionsTypeArg: any = inputSymbol ?? opDataSymbol;
   // `Options<TData, ThrowOnError>` from the SDK plugin's
   // `sdk.gen.ts` is a 3-generic alias that drops the upstream
   // `TResponseStyle` slot. The wrapper still threads `TResponseStyle`
@@ -1914,15 +1918,18 @@ function emitSdkWrapper({
   // get the narrowed return shape:
   //
   //   await getX<true, 'data'>({ responseStyle: 'data' });
-  const optionsTypeExpr = dsl
-    .type(optionsSymbol as any)
-    .generic(dsl.type(wrapperOptionsTypeArg as any))
-    .generic('ThrowOnError');
+  const optionsTypeExpr = dsl.lazy(() =>
+    dsl
+      .type(optionsSymbol())
+      .generic(dsl.type((inputSymbol ?? opDataSymbol()) as any))
+      .generic('ThrowOnError')
+  );
 
   // SDK call expression — identical at runtime regardless of input
   // encoding, only the argument shape changes.
   const sdkCallArg: any = mergedOptionsCast ?? dsl.id('options');
-  const sdkCallExpr = (dsl(sdkSymbol as any).call(sdkCallArg) as any).await();
+  // A fresh lazy node per use: a node rendered twice double-emits imports.
+  const sdkCallExpr = (): any => dsl.lazy(() => (dsl(sdkSymbol()).call(sdkCallArg) as any).await());
 
   const bodyStatements: unknown[] = [];
 
@@ -2005,7 +2012,7 @@ function emitSdkWrapper({
     }
     bodyStatements.push(
       (dsl as any)
-        .try((dsl('result') as any).assign(sdkCallExpr))
+        .try((dsl('result') as any).assign(sdkCallExpr()))
         .catchArg('err')
         .catch(
           dsl
@@ -2263,7 +2270,7 @@ function emitSdkWrapper({
     // type and don't need any cast themselves.
   } else {
     // No error transformer — return the SDK call directly.
-    bodyStatements.push(sdkCallExpr.return());
+    bodyStatements.push((dsl as any).return(sdkCallExpr()));
   }
 
   // Explicit return type when the wrapper widens errors at runtime
@@ -3473,15 +3480,14 @@ function scaffoldTanstack({
         `version is incompatible — check the @hey-api/openapi-ts peer-dep range.`
     );
   }
-  const optionsSymbol = referenceSymbol.call(plugin, {
-    category: 'type',
-    resource: 'client-options',
-    tool: 'sdk'
-  });
+  // Used inside `dsl.lazy`, for the reason given on the matching lookups in
+  // `emitSdkWrapper`.
+  const optionsSymbol = (): any =>
+    referenceSymbol.call(plugin, { category: 'type', resource: 'client-options' });
 
   // The client value lives in client.gen.ts. The fetch-client plugin
   // registers it with `category: 'client'` — reference, don't redeclare.
-  const clientSymbol = referenceSymbol.call(plugin, { category: 'client' });
+  const clientSymbol = (): any => referenceSymbol.call(plugin, { category: 'client' });
 
   // ── QueryKey<TOptions> type alias ───────────────────────────────────────
   // export type QueryKey<TOptions extends Options> = [
@@ -3505,7 +3511,7 @@ function scaffoldTanstack({
   plugin.node(
     (dsl.type.alias(queryKeyTypeSymbol as any) as any)
       .export()
-      .generic('TOptions', (g: any) => g.extends(optionsSymbol))
+      .generic('TOptions', (g: any) => g.extends(dsl.lazy(() => dsl.type(optionsSymbol()))))
       .type(dsl.type.tuple(queryKeyEntryType))
   );
 
@@ -3536,7 +3542,7 @@ function scaffoldTanstack({
     dsl.const(createQueryKeySymbol as any).assign(
       dsl
         .func()
-        .generic('TOptions', (g: any) => g.extends(optionsSymbol))
+        .generic('TOptions', (g: any) => g.extends(dsl.lazy(() => dsl.type(optionsSymbol()))))
         .param('id', (p: any) => p.type('string'))
         .param('options', (p: any) => p.optional().type('TOptions'))
         .returns(dsl.type.tuple(entryType()))
@@ -3558,7 +3564,7 @@ function scaffoldTanstack({
                       dsl('options')
                         .attr('client')
                         .optional()
-                        .coalesce(dsl(clientSymbol as any))
+                        .coalesce(dsl.lazy(() => dsl(clientSymbol())))
                         .attr('getConfig')
                         .call()
                         .attr('baseUrl')
@@ -3654,24 +3660,20 @@ function emitTanstackQueryFactory({
   // Options/Data type; types.gen.ts owns ${Op}Data; we own ${Op}Input and the
   // ${Op}Response/${Op}Error type aliases (already emitted earlier in this
   // forEach pass).
-  const sdkSymbol = referenceSymbol.call(plugin, {
-    category: 'sdk',
-    resource: 'operation',
-    resourceId: opId,
-    tool: 'sdk'
-  });
-  const opDataSymbol = referenceSymbol.call(plugin, {
-    category: 'type',
-    resource: 'operation',
-    resourceId: opId,
-    role: 'data',
-    tool: 'typescript'
-  });
-  const optionsSymbol = referenceSymbol.call(plugin, {
-    category: 'type',
-    resource: 'client-options',
-    tool: 'sdk'
-  });
+  //
+  // Functions used inside `dsl.lazy`, for the reason given on the matching
+  // lookups in `emitSdkWrapper`.
+  const sdkSymbol = (): any =>
+    referenceSymbol.call(plugin, { category: 'sdk', resource: 'operation', resourceId: opId });
+  const opDataSymbol = (): any =>
+    referenceSymbol.call(plugin, {
+      category: 'type',
+      resource: 'operation',
+      resourceId: opId,
+      role: 'data'
+    });
+  const optionsSymbol = (): any =>
+    referenceSymbol.call(plugin, { category: 'type', resource: 'client-options' });
 
   const responseSymbol = plugin.querySymbol({
     category: 'type',
@@ -3709,7 +3711,7 @@ function emitTanstackQueryFactory({
   // Options<${Op}Input> as a type expression — re-built per use because
   // some DSL nodes can't be re-rendered safely.
   const optionsTypeExpr = (): any =>
-    dsl.type(optionsSymbol as any).generic(dsl.type(inputSymbol as any));
+    dsl.lazy(() => dsl.type(optionsSymbol()).generic(dsl.type(inputSymbol as any)));
 
   // ── ${opId}QueryKey ─────────────────────────────────────────────────────
   // createQueryKey(opId, { ...options, ...encodedSlots } as
@@ -3782,7 +3784,7 @@ function emitTanstackQueryFactory({
     }
     return dsl.as(
       obj as any,
-      dsl.type(optionsSymbol as any).generic(dsl.type(opDataSymbol as any)) as any
+      dsl.lazy(() => dsl.type(optionsSymbol()).generic(dsl.type(opDataSymbol()))) as any
     );
   };
 
@@ -3843,16 +3845,15 @@ function emitTanstackQueryFactory({
   // data` fails the queryFn's `Promise<T>` contract.
   const fetchArg = dsl.as(
     fetchObjectLiteral as any,
-    dsl
-      .type(optionsSymbol as any)
-      .generic(dsl.type(opDataSymbol as any))
-      .generic(dsl.type.literal(true)) as any
+    dsl.lazy(() =>
+      dsl.type(optionsSymbol()).generic(dsl.type(opDataSymbol())).generic(dsl.type.literal(true))
+    ) as any
   );
 
   const queryFnBody = dsl
     .const()
     .object('data')
-    .assign((dsl(sdkSymbol as any).call(fetchArg as any) as any).await());
+    .assign(dsl.lazy(() => (dsl(sdkSymbol()).call(fetchArg as any) as any).await()));
 
   const queryOptionsObject = dsl.object();
   (queryOptionsObject as any).prop(
