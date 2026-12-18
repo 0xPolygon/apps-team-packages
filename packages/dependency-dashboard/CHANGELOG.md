@@ -1,5 +1,16 @@
 # @polygonlabs/dependency-dashboard
 
+## 0.1.1
+
+### Patch Changes
+
+- [#114](https://github.com/0xPolygon/apps-team-packages/pull/114) [`6918ec4`](https://github.com/0xPolygon/apps-team-packages/commit/6918ec46c3904267ec7e3123b1c3d97609f2b299) Thanks [@MaximusHaximus](https://github.com/MaximusHaximus)! - A site can word the blast-radius leaderboard's subtitle itself
+
+  The new optional `launchpad.blastChainLabel` replaces the whole generated phrase in the
+  leaderboard's subtitle, including its last word "dependencies", so a site that counts many kinds
+  can say, for example, "runtime dependencies" instead of a sentence that runs on. Left unset,
+  empty or blank, the subtitle is unchanged.
+
 ## 0.1.0
 
 ### Minor Changes
