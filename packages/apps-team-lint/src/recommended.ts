@@ -99,7 +99,9 @@ export function recommended(options?: RecommendedOptions) {
         '**/*.config.*.{js,ts,mjs}',
         '**/.lintstagedrc.{js,ts,mjs}',
         '**/.markdownlint-cli2.{js,cjs,mjs}',
-        '**/worker.{js,ts,mjs}'
+        '**/worker.{js,ts,mjs}',
+        // OpenCode 2.x loads only a plugin module's default export.
+        '**/.opencode/plugins/daystrom.js'
       ],
       rules: {
         'import-x/no-default-export': 'off'
