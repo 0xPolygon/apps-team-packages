@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.1
+
+### Patch Changes
+
+- [#118](https://github.com/0xPolygon/apps-team-packages/pull/118) [`ed1fab5`](https://github.com/0xPolygon/apps-team-packages/commit/ed1fab51367ababcc960ed83953bae423f187934) Thanks [@MaximusHaximus](https://github.com/MaximusHaximus)! - Allow a default export in the OpenCode plugin at `.opencode/plugins/daystrom.js`
+
+  OpenCode 2.x loads only a module's default export, so `recommended()` no longer reports
+  `import-x/no-default-export` for that file. Every other file keeps the same rules.
+
 ## 3.0.0
 
 ### Major Changes
